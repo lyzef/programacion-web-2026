@@ -73,9 +73,11 @@ export function renderizarKpis(refs, conteos, umbral) {
 
 /* ---------- Tabla ---------- */
 
-function celda(clase, ...hijos) {
+function celda(etiqueta, clase, ...hijos) {
   const td = crear("td", clase);
-  td.append(...hijos);
+  const label = crear("span", "pedidos__celda-etiqueta", etiqueta);
+  label.setAttribute("aria-hidden", "true");
+  td.append(label, ...hijos);
   return td;
 }
 
@@ -158,13 +160,13 @@ export function renderizarTabla(tbody, pedidos, { ahoraMs, enCurso, mensajeVacio
     fila.dataset.id = pedido.id_pedido;
 
     fila.append(
-      celda("pedidos__folio", pedido.folio),
-      celda("", pedido.nombre_cliente),
-      celda("", formatearIngreso(pedido.creadoMs, ahoraMs)),
-      celda("", crearTiempo(pedido)),
-      celda("", insigniaEstado(pedido.estado)),
-      celda("text-end pedidos__total", dinero(pedido.total)),
-      celda("", crearAcciones(pedido, enCurso.has(pedido.id_pedido))),
+      celda("Folio", "pedidos__folio", pedido.folio),
+      celda("Cliente", "", pedido.nombre_cliente),
+      celda("Ingreso", "", formatearIngreso(pedido.creadoMs, ahoraMs)),
+      celda("Tiempo", "", crearTiempo(pedido)),
+      celda("Estado", "", insigniaEstado(pedido.estado)),
+      celda("Total", "text-end pedidos__total", dinero(pedido.total)),
+      celda("Acciones", "", crearAcciones(pedido, enCurso.has(pedido.id_pedido))),
     );
     tbody.append(fila);
   }

@@ -1,6 +1,7 @@
 import { apiFetch } from './auth.js';
 
 let estadoTiendaCache = null;
+let temporizadorBannerHorario = null;
 
 export async function obtenerEstadoTienda(forzar = false) {
   if (estadoTiendaCache && !forzar) {
@@ -13,6 +14,12 @@ export async function obtenerEstadoTienda(forzar = false) {
 
 export async function iniciarBannerHorario(selectorContenedor = '#banner-horario-tienda') {
   const contenedor = document.querySelector(selectorContenedor) || crearBannerFlotante();
+  if (temporizadorBannerHorario !== null) {
+    window.clearTimeout(temporizadorBannerHorario);
+    temporizadorBannerHorario = null;
+  }
+  contenedor.hidden = false;
+
   try {
     const { estado_hoy } = await obtenerEstadoTienda();
     const abierto = Boolean(estado_hoy.abierto_ahora);
@@ -30,6 +37,14 @@ export async function iniciarBannerHorario(selectorContenedor = '#banner-horario
         <span>• Envío: $${Number(estado_hoy.costo_envio_fijo).toFixed(2)} (${estado_hoy.tiempo_estimado_minutos} min aprox.)</span>
       </div>
     `;
+
+    if (abierto) {
+      temporizadorBannerHorario = window.setTimeout(() => {
+        contenedor.hidden = true;
+        temporizadorBannerHorario = null;
+      }, 6000);
+    }
+
     return estado_hoy;
   } catch (err) {
     contenedor.innerHTML = '';
