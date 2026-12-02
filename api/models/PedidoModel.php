@@ -14,8 +14,13 @@ class PedidoModel
         $this->pdo = $pdo;
     }
 
-    public function crearPedido(int $idUsuario, array $datos): array
+    public function crearPedido(int $idUsuario, array $datos, string $claveIdempotencia): array
     {
+        $pedidoExistente = $this->obtenerPorClaveIdempotencia($idUsuario, $claveIdempotencia);
+        if ($pedidoExistente) {
+            return $pedidoExistente;
+        }
+
         $itemsSolicitados = $datos['items'] ?? [];
         if (!is_array($itemsSolicitados) || $itemsSolicitados === []) {
             throw new DomainException('El pedido debe contener al menos un platillo.');
@@ -149,14 +154,15 @@ class PedidoModel
 
             $stmtPedido = $this->pdo->prepare(
                 "INSERT INTO pedidos (
-                    id_usuario, id_direccion, direccion_entrega_texto,
+                    id_usuario, clave_idempotencia, id_direccion, direccion_entrega_texto,
                     referencias_entrega, telefono_contacto, notas_entrega,
                     metodo_pago, subtotal, costo_envio, total,
                     estado, fecha_entrega_estimada
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', NOW())"
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', NOW())"
             );
             $stmtPedido->execute([
                 $idUsuario,
+                $claveIdempotencia,
                 $idDireccion > 0 ? $idDireccion : null,
                 $datos['direccion_entrega_texto'],
                 $datos['referencias_entrega'],
@@ -212,12 +218,46 @@ class PedidoModel
             }
 
             return $pedido;
+        } catch (PDOException $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+
+            if ($e->getCode() === '23000') {
+                $pedidoExistente = $this->obtenerPorClaveIdempotencia(
+                    $idUsuario,
+                    $claveIdempotencia
+                );
+                if ($pedidoExistente) {
+                    return $pedidoExistente;
+                }
+            }
+
+            throw $e;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+    }
+
+    private function obtenerPorClaveIdempotencia(int $idUsuario, string $clave): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id_pedido
+             FROM pedidos
+             WHERE id_usuario = :id_usuario AND clave_idempotencia = :clave'
+        );
+        $stmt->execute([
+            ':id_usuario' => $idUsuario,
+            ':clave' => $clave,
+        ]);
+        $idPedido = $stmt->fetchColumn();
+
+        return $idPedido === false
+            ? null
+            : $this->obtenerPedidoDetalle((int) $idPedido, $idUsuario, 'cliente');
     }
 
     public function obtenerPedidoDetalle(int $idPedido, int $idUsuario, string $rol): ?array

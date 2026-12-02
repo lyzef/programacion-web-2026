@@ -5,7 +5,8 @@ const DESTINOS_SEGUROS = new Set([
   'checkout.html',
   'carrito.html',
   'perfil.html',
-  'menu.html'
+  'menu.html',
+  'seguimiento-pedido.html'
 ]);
 
 export const ROLES_POR_PAGINA_ADMIN = {

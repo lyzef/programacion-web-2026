@@ -144,8 +144,26 @@ try {
 
     if ($metodo === 'POST') {
         $usuario = requireAuth(['cliente']);
+        $claveIdempotencia = $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? '';
+        if (
+            !is_string($claveIdempotencia)
+            || !preg_match(
+                '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
+                $claveIdempotencia
+            )
+        ) {
+            jsonResponse([
+                'ok' => false,
+                'mensaje' => 'La solicitud debe incluir una clave Idempotency-Key válida.',
+            ], 422);
+        }
+
         $datos = validarEntradaPedido(leerJsonEntrada());
-        $pedido = $model->crearPedido((int) $usuario['id_usuario'], $datos);
+        $pedido = $model->crearPedido(
+            (int) $usuario['id_usuario'],
+            $datos,
+            strtolower($claveIdempotencia)
+        );
 
         jsonResponse([
             'ok' => true,

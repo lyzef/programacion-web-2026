@@ -3,11 +3,223 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Supervisión de pedidos de Carlos JR: monitoreo en tiempo real, retrasos y cambios de estado."
+    />
     <title>Supervisión de pedidos - Carlos JR</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
     <link rel="stylesheet" href="../css/admin.css" />
+    <link rel="stylesheet" href="../css/admin-pedidos.css" />
   </head>
   <body class="admin-page">
     <div id="admin-sidebar"></div>
+
+    <div class="admin-shell">
+      <header class="admin-topbar">
+        <div class="admin-breadcrumb">
+          <span>Panel: Admin</span>
+          <span class="admin-breadcrumb__separator">›</span>
+          <strong>Supervisión de pedidos</strong>
+        </div>
+        <span id="etiqueta-demo" class="pedidos__demo" hidden>Modo demostración</span>
+      </header>
+
+      <main class="admin-content pedidos">
+        <!-- Acceso denegado / error de sesión -->
+        <section id="bloqueo" class="pedidos__bloqueo" role="alert" hidden></section>
+
+        <div id="pedidos-contenido">
+          <section class="pedidos__intro" aria-labelledby="pedidos-titulo">
+            <div>
+              <p class="pedidos__eyebrow">OPERACIÓN EN TIEMPO REAL</p>
+              <h1 id="pedidos-titulo" class="pedidos__titulo">Supervisión de pedidos</h1>
+              <p class="pedidos__descripcion">
+                Monitorea el flujo completo de órdenes, detecta retrasos y avanza el estado de
+                cualquier pedido.
+              </p>
+            </div>
+            <div class="pedidos__vivo" role="status" aria-live="off">
+              <span class="pedidos__vivo-punto" aria-hidden="true"></span>
+              <span>
+                Actualización automática · última:
+                <time id="ultima-actualizacion">--:--:--</time>
+              </span>
+              <button id="btn-actualizar" class="pedidos__boton pedidos__boton--claro" type="button">
+                Actualizar
+              </button>
+            </div>
+          </section>
+
+          <!-- Tarjetas de monitoreo rápido -->
+          <section class="pedidos__kpis" aria-label="Monitoreo rápido">
+              <article class="kpi">
+                <span class="kpi__icono kpi__icono--gris" aria-hidden="true">🕒</span>
+                <div>
+                  <strong id="kpi-pendientes" class="kpi__valor">0</strong>
+                  <small class="kpi__titulo">Pendientes</small>
+                </div>
+              </article>
+              <article class="kpi">
+                <span class="kpi__icono kpi__icono--amarillo" aria-hidden="true">🍳</span>
+                <div>
+                  <strong id="kpi-preparando" class="kpi__valor">0</strong>
+                  <small class="kpi__titulo">En preparación</small>
+                </div>
+              </article>
+              <article class="kpi">
+                <span class="kpi__icono kpi__icono--azul" aria-hidden="true">🛵</span>
+                <div>
+                  <strong id="kpi-en-camino" class="kpi__valor">0</strong>
+                  <small class="kpi__titulo">En camino</small>
+                </div>
+              </article>
+              <article class="kpi">
+                <span class="kpi__icono kpi__icono--verde" aria-hidden="true">✅</span>
+                <div>
+                  <strong id="kpi-entregados" class="kpi__valor">0</strong>
+                  <small class="kpi__titulo">Entregados del día</small>
+                </div>
+              </article>
+              <article id="kpi-retraso-tarjeta" class="kpi">
+                <span class="kpi__icono kpi__icono--rojo" aria-hidden="true">⚠️</span>
+                <div>
+                  <strong id="kpi-retrasados" class="kpi__valor">0</strong>
+                  <small class="kpi__titulo">Con retraso (≥ <span id="kpi-umbral">30</span> min)</small>
+                </div>
+              </article>
+          </section>
+
+          <!-- Filtros y búsqueda -->
+          <section class="pedidos__filtros" aria-label="Filtros de pedidos">
+            <label class="pedidos__campo pedidos__campo--busqueda">
+              <span>Buscar por folio o cliente</span>
+              <input
+                id="buscar-pedido"
+                class="form-control"
+                type="search"
+                maxlength="50"
+                placeholder="Ej. CJR-20260612-00001 o María"
+                autocomplete="off"
+                inputmode="text"
+              />
+            </label>
+            <label class="pedidos__campo">
+              <span>Estado</span>
+              <select id="filtro-estado" class="form-select">
+                <option value="todos">Todos</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="preparando">Preparando</option>
+                <option value="en_camino">En camino</option>
+                <option value="entregado">Entregado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+            </label>
+            <label class="pedidos__campo">
+              <span>Fecha</span>
+              <span class="pedidos__fecha">
+                <input id="filtro-fecha" class="form-control" type="date" />
+                <button id="btn-hoy" class="pedidos__boton pedidos__boton--claro" type="button">Hoy</button>
+              </span>
+            </label>
+          </section>
+
+          <!-- Tabla de supervisión -->
+          <section class="pedidos__tarjeta" aria-labelledby="listado-titulo">
+            <header class="pedidos__tarjeta-titulo">
+              <h2 id="listado-titulo">
+                <span aria-hidden="true">📋</span>
+                Órdenes
+              </h2>
+              <small id="conteo-pedidos" aria-live="polite">Cargando órdenes...</small>
+            </header>
+
+            <div class="table-responsive pedidos__tabla-contenedor">
+              <table class="table pedidos__tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">FOLIO</th>
+                    <th scope="col">CLIENTE</th>
+                    <th scope="col">INGRESO</th>
+                    <th scope="col">TIEMPO</th>
+                    <th scope="col">ESTADO</th>
+                    <th scope="col" class="text-end">TOTAL</th>
+                    <th scope="col">ACCIONES</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-pedidos">
+                  <tr>
+                    <td colspan="7" class="pedidos__vacio">Cargando órdenes...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- Modal de detalle e intervención -->
+        <dialog id="dialogo-detalle" class="pedidos__dialogo" aria-labelledby="detalle-folio">
+          <div class="detalle">
+            <header class="detalle__encabezado">
+              <div>
+                <p class="detalle__eyebrow">DETALLE DEL PEDIDO</p>
+                <h2 id="detalle-folio" class="detalle__folio"></h2>
+                <div class="detalle__meta">
+                  <span id="detalle-estado" class="estado"></span>
+                  <span id="detalle-tiempo" class="detalle__tiempo"></span>
+                </div>
+              </div>
+              <button id="cerrar-detalle" class="detalle__cerrar" type="button" aria-label="Cerrar">×</button>
+            </header>
+
+            <div id="detalle-cancelado" class="detalle__cancelado" hidden>
+              <strong>Pedido cancelado.</strong> Motivo: <span id="detalle-motivo"></span>
+            </div>
+
+            <div class="detalle__cuerpo">
+              <section class="detalle__seccion">
+                <h3>Cliente y entrega</h3>
+                <dl id="detalle-entrega" class="detalle__datos"></dl>
+              </section>
+
+              <section class="detalle__seccion">
+                <h3>Platillos</h3>
+                <ul id="detalle-items" class="list-unstyled detalle__items"></ul>
+                <dl id="detalle-totales" class="detalle__totales"></dl>
+              </section>
+
+              <section class="detalle__seccion detalle__seccion--ancha">
+                <h3>Trazabilidad de estados</h3>
+                <ol id="detalle-historial" class="detalle__historial"></ol>
+              </section>
+            </div>
+
+            <footer class="detalle__pie">
+              <p id="detalle-ayuda" class="detalle__ayuda"></p>
+              <div class="detalle__acciones">
+                <a id="detalle-cancelar" class="pedidos__boton pedidos__boton--peligro" href="#">Cancelar pedido</a>
+                <button id="detalle-avanzar" class="pedidos__boton" type="button">Avanzar estado</button>
+              </div>
+            </footer>
+          </div>
+        </dialog>
+
+        <div id="avisos" class="pedidos__avisos" aria-live="polite"></div>
+      </main>
+
+      <footer class="admin-footer">
+        <strong>Carlos JR</strong>
+        <span>© 2026 Carlos JR. Todos los derechos reservados.</span>
+      </footer>
+    </div>
+
+    <noscript><p class="p-3">Esta pantalla requiere JavaScript.</p></noscript>
     <script type="module" src="../js/admin/sidebar/main.js"></script>
+    <script type="module" src="../js/admin/pedidos/main.js"></script>
   </body>
 </html>

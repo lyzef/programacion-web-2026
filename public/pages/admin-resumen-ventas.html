@@ -3,11 +3,162 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Resumen de ventas de Carlos JR: ingresos, pedidos, Top 5 de platillos y actividad reciente."
+    />
     <title>Resumen de ventas - Carlos JR</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
     <link rel="stylesheet" href="../css/admin.css" />
+    <link rel="stylesheet" href="../css/admin-resumen-ventas.css" />
   </head>
   <body class="admin-page">
     <div id="admin-sidebar"></div>
+
+    <div class="admin-shell">
+      <header class="admin-topbar">
+        <div class="admin-breadcrumb">
+          <span>Panel: Admin</span>
+          <span class="admin-breadcrumb__separator">›</span>
+          <strong>Resumen de ventas</strong>
+        </div>
+        <span id="etiqueta-demo" class="resumen__demo" hidden>Modo demostración</span>
+      </header>
+
+      <main class="admin-content resumen">
+        <!-- Acceso denegado / error de carga -->
+        <section id="bloqueo" class="resumen__bloqueo" role="alert" hidden></section>
+
+        <div id="resumen-contenido" aria-busy="true">
+          <section class="resumen__intro" aria-labelledby="resumen-titulo">
+            <div>
+              <p id="resumen-periodo" class="resumen__eyebrow">CARGANDO…</p>
+              <h1 id="resumen-titulo" class="resumen__titulo">Resumen de ventas</h1>
+              <p class="resumen__descripcion">
+                Vista ejecutiva del desempeño comercial sobre pedidos entregados. Cambia el periodo para
+                recalcular indicadores, gráfica y actividad.
+              </p>
+            </div>
+            <div class="resumen__controles">
+              <div class="resumen__periodos" role="tablist" aria-label="Periodo del resumen">
+                <button class="resumen__periodo resumen__periodo--activo" type="button" role="tab" data-periodo="hoy" aria-selected="true">Hoy</button>
+                <button class="resumen__periodo" type="button" role="tab" data-periodo="7dias" aria-selected="false">Últimos 7 días</button>
+                <button class="resumen__periodo" type="button" role="tab" data-periodo="mes" aria-selected="false">Este mes</button>
+              </div>
+              <a id="ver-reporte" class="resumen__boton" href="admin-reporte-ventas.html">
+                Ver reporte completo
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </section>
+
+          <!-- KPIs -->
+          <section class="resumen__kpis" aria-label="Indicadores clave">
+            <article class="kpi kpi--oscuro">
+              <span class="kpi__icono" aria-hidden="true">$</span>
+              <div>
+                <strong id="kpi-ingresos" class="kpi__valor">$0.00</strong>
+                <small class="kpi__titulo">Ingresos totales del periodo</small>
+                <small id="kpi-ingresos-nota" class="kpi__nota"></small>
+              </div>
+            </article>
+            <article class="kpi">
+              <span class="kpi__icono kpi__icono--verde" aria-hidden="true">✓</span>
+              <div>
+                <strong id="kpi-pedidos" class="kpi__valor">0</strong>
+                <small class="kpi__titulo">Pedidos completados</small>
+                <small class="kpi__nota">Estado entregado</small>
+              </div>
+            </article>
+            <article class="kpi">
+              <span class="kpi__icono kpi__icono--amarillo" aria-hidden="true">≈</span>
+              <div>
+                <strong id="kpi-ticket" class="kpi__valor">$0.00</strong>
+                <small class="kpi__titulo">Ticket promedio</small>
+                <small class="kpi__nota">Ingresos ÷ pedidos completados</small>
+              </div>
+            </article>
+            <article class="kpi kpi--pagos">
+              <div class="kpi__pagos">
+                <small class="kpi__titulo">Efectivo vs. transferencia</small>
+                <p class="pago-linea">
+                  <span class="pago-linea__punto pago-linea__punto--efectivo" aria-hidden="true"></span>
+                  <span class="pago-linea__nombre">Efectivo</span>
+                  <small id="kpi-efectivo-pedidos" class="pago-linea__pedidos">(0)</small>
+                  <strong id="kpi-efectivo" class="pago-linea__monto">$0.00</strong>
+                </p>
+                <p class="pago-linea">
+                  <span class="pago-linea__punto pago-linea__punto--transferencia" aria-hidden="true"></span>
+                  <span class="pago-linea__nombre">Transferencia</span>
+                  <small id="kpi-transferencia-pedidos" class="pago-linea__pedidos">(0)</small>
+                  <strong id="kpi-transferencia" class="pago-linea__monto">$0.00</strong>
+                </p>
+                <div id="kpi-barra" class="barra-pagos" role="img" aria-label="Sin ingresos en este periodo">
+                  <span id="kpi-barra-efectivo" class="barra-pagos__tramo barra-pagos__tramo--efectivo"></span>
+                  <span id="kpi-barra-transferencia" class="barra-pagos__tramo barra-pagos__tramo--transferencia"></span>
+                </div>
+              </div>
+            </article>
+            <article class="kpi">
+              <span class="kpi__icono kpi__icono--rojo" aria-hidden="true">✕</span>
+              <div>
+                <strong id="kpi-cancelaciones" class="kpi__valor">0</strong>
+                <small class="kpi__titulo">Cancelaciones</small>
+                <small class="kpi__nota">Pedidos cancelados</small>
+              </div>
+            </article>
+          </section>
+
+          <!-- Desempeño -->
+          <section class="resumen__desempeno">
+            <article class="resumen__tarjeta" aria-labelledby="titulo-tendencia">
+              <header class="resumen__tarjeta-titulo">
+                <h2 id="titulo-tendencia"><span aria-hidden="true">▥</span> Tendencia de ventas</h2>
+                <small>Pedidos entregados</small>
+              </header>
+              <div class="resumen__grafica">
+                <canvas id="grafica-ventas" role="img" aria-label="Gráfica de ingresos del periodo"></canvas>
+                <p id="grafica-vacia" class="resumen__mensaje resumen__mensaje--centro" hidden>Sin ventas para graficar en este periodo.</p>
+                <p id="grafica-error" class="resumen__mensaje resumen__mensaje--centro" hidden>No se pudo cargar la gráfica. Revisa tu conexión a internet.</p>
+              </div>
+            </article>
+
+            <article class="resumen__tarjeta" aria-labelledby="titulo-top">
+              <header class="resumen__tarjeta-titulo">
+                <h2 id="titulo-top"><span aria-hidden="true">★</span> Top 5 de platillos</h2>
+                <small>Por unidades vendidas</small>
+              </header>
+              <div id="top-platillos" class="resumen__top"></div>
+            </article>
+          </section>
+
+          <!-- Actividad reciente -->
+          <section class="resumen__tarjeta" aria-labelledby="titulo-recientes">
+            <header class="resumen__tarjeta-titulo">
+              <h2 id="titulo-recientes"><span aria-hidden="true">▣</span> Actividad reciente</h2>
+              <small>Últimas ventas completadas</small>
+            </header>
+            <div id="ventas-recientes" class="resumen__recientes"></div>
+          </section>
+        </div>
+
+        <div id="avisos" class="resumen__avisos" aria-live="polite"></div>
+      </main>
+
+      <footer class="admin-footer">
+        <strong>Carlos JR</strong>
+        <span>© 2026 Carlos JR. Todos los derechos reservados.</span>
+      </footer>
+    </div>
+
+    <noscript><p class="p-3">Esta pantalla requiere JavaScript.</p></noscript>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js" crossorigin="anonymous"></script>
     <script type="module" src="../js/admin/sidebar/main.js"></script>
+    <script type="module" src="../js/admin/resumen-ventas/main.js"></script>
   </body>
 </html>

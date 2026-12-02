@@ -3,11 +3,186 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Reporte de ventas de Carlos JR: indicadores, ventas por día, platillos más vendidos y detalle por folio."
+    />
     <title>Reporte de ventas - Carlos JR</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
     <link rel="stylesheet" href="../css/admin.css" />
+    <link rel="stylesheet" href="../css/admin-reporte.css" />
   </head>
   <body class="admin-page">
     <div id="admin-sidebar"></div>
+
+    <div class="admin-shell">
+      <header class="admin-topbar">
+        <div class="admin-breadcrumb">
+          <span>Panel: Admin</span>
+          <span class="admin-breadcrumb__separator">›</span>
+          <strong>Reporte de ventas</strong>
+        </div>
+        <span id="etiqueta-demo" class="reporte__demo" hidden>Modo demostración</span>
+      </header>
+
+      <main class="admin-content reporte">
+        <!-- Acceso denegado / sesión -->
+        <section id="bloqueo" class="reporte__bloqueo" role="alert" hidden></section>
+
+        <div id="reporte-contenido">
+          <section class="reporte__intro" aria-labelledby="reporte-titulo">
+            <div>
+              <p class="reporte__eyebrow">ANALÍTICA COMERCIAL</p>
+              <h1 id="reporte-titulo" class="reporte__titulo">Reporte de ventas</h1>
+              <p class="reporte__descripcion">
+                Desempeño del restaurante sobre pedidos entregados. Ajusta el periodo y los
+                filtros para recalcular indicadores, gráficas y detalle.
+              </p>
+            </div>
+            <button id="btn-exportar" class="reporte__boton" type="button">
+              <span aria-hidden="true">⬇</span>
+              Exportar reporte
+            </button>
+          </section>
+
+          <!-- Filtros -->
+          <form id="filtros" class="reporte__filtros" aria-label="Filtros del reporte" novalidate>
+            <label class="reporte__campo">
+              <span>Fecha de inicio</span>
+              <input id="filtro-desde" class="form-control" type="date" required />
+            </label>
+            <label class="reporte__campo">
+              <span>Fecha de fin</span>
+              <input id="filtro-hasta" class="form-control" type="date" required />
+            </label>
+            <label class="reporte__campo">
+              <span>Método de pago</span>
+              <select id="filtro-metodo" class="form-select">
+                <option value="todos">Todos</option>
+                <option value="efectivo">Efectivo</option>
+                <option value="transferencia">Transferencia</option>
+              </select>
+            </label>
+            <label class="reporte__campo">
+              <span>Estado de la orden (tabla)</span>
+              <select id="filtro-estado" class="form-select">
+                <option value="todos">Todos</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="preparando">Preparando</option>
+                <option value="en_camino">En camino</option>
+                <option value="entregado">Entregado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+            </label>
+            <p id="error-filtros" class="reporte__error-filtros" role="alert" hidden></p>
+          </form>
+
+          <!-- KPIs -->
+          <section class="reporte__kpis" aria-label="Indicadores clave">
+            <article class="kpi kpi--oscuro">
+              <span class="kpi__icono" aria-hidden="true">$</span>
+              <div>
+                <strong id="kpi-ventas" class="kpi__valor">$0.00</strong>
+                <small class="kpi__titulo">Ventas totales del periodo</small>
+                <small id="kpi-ventas-nota" class="kpi__nota"></small>
+              </div>
+            </article>
+            <article class="kpi">
+              <span class="kpi__icono kpi__icono--verde" aria-hidden="true">✓</span>
+              <div>
+                <strong id="kpi-pedidos" class="kpi__valor">0</strong>
+                <small class="kpi__titulo">Pedidos completados</small>
+                <small class="kpi__nota">Estado entregado</small>
+              </div>
+            </article>
+            <article class="kpi">
+              <span class="kpi__icono kpi__icono--amarillo" aria-hidden="true">≈</span>
+              <div>
+                <strong id="kpi-ticket" class="kpi__valor">$0.00</strong>
+                <small class="kpi__titulo">Ticket promedio</small>
+                <small class="kpi__nota">Ventas ÷ pedidos completados</small>
+              </div>
+            </article>
+            <article id="kpi-cancelaciones-tarjeta" class="kpi">
+              <span class="kpi__icono kpi__icono--rojo" aria-hidden="true">✕</span>
+              <div>
+                <strong id="kpi-cancelaciones" class="kpi__valor">0</strong>
+                <small class="kpi__titulo">Cancelaciones</small>
+                <small id="kpi-cancelaciones-nota" class="kpi__nota"></small>
+              </div>
+            </article>
+          </section>
+
+          <!-- Gráficas -->
+          <section class="reporte__graficas">
+            <article class="reporte__tarjeta" aria-labelledby="titulo-ventas-dia">
+              <header class="reporte__tarjeta-titulo">
+                <h2 id="titulo-ventas-dia"><span aria-hidden="true">▥</span> Ventas por día</h2>
+                <small>Pedidos entregados</small>
+              </header>
+              <div id="grafica-dias" class="reporte__grafica"></div>
+            </article>
+
+            <article class="reporte__tarjeta" aria-labelledby="titulo-top">
+              <header class="reporte__tarjeta-titulo">
+                <h2 id="titulo-top"><span aria-hidden="true">★</span> Top 5 de platillos</h2>
+                <small>Por unidades vendidas</small>
+              </header>
+              <div id="top-platillos" class="reporte__top"></div>
+            </article>
+          </section>
+
+          <!-- Tabla de detalle -->
+          <section class="reporte__tarjeta" aria-labelledby="titulo-detalle">
+            <header class="reporte__tarjeta-titulo">
+              <h2 id="titulo-detalle"><span aria-hidden="true">▣</span> Detalle de ventas</h2>
+              <small id="conteo-ventas" aria-live="polite">Cargando...</small>
+            </header>
+
+            <div class="table-responsive reporte__tabla-contenedor">
+              <table class="table reporte__tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">FOLIO</th>
+                    <th scope="col">FECHA Y HORA</th>
+                    <th scope="col">CLIENTE</th>
+                    <th scope="col">MÉTODO DE PAGO</th>
+                    <th scope="col">ESTADO</th>
+                    <th scope="col" class="text-end">MONTO TOTAL</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-ventas">
+                  <tr><td colspan="6" class="reporte__vacio">Cargando...</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="reporte__paginacion">
+              <small id="paginacion-texto"></small>
+              <div class="reporte__paginacion-botones">
+                <button id="pagina-anterior" class="reporte__boton reporte__boton--claro" type="button">Anterior</button>
+                <button id="pagina-siguiente" class="reporte__boton reporte__boton--claro" type="button">Siguiente</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+
+        <div id="avisos" class="reporte__avisos" aria-live="polite"></div>
+      </main>
+
+      <footer class="admin-footer">
+        <strong>Carlos JR</strong>
+        <span>© 2026 Carlos JR. Todos los derechos reservados.</span>
+      </footer>
+    </div>
+
+    <noscript><p class="p-3">Esta pantalla requiere JavaScript.</p></noscript>
     <script type="module" src="../js/admin/sidebar/main.js"></script>
+    <script type="module" src="../js/admin/reporte-ventas/main.js"></script>
   </body>
 </html>

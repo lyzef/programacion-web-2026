@@ -18,6 +18,32 @@ let configEnvio = {
   tiempo_estimado_minutos: 67,
 };
 
+const CLAVE_IDEMPOTENCIA_STORAGE = 'cjr_checkout_idempotency_key';
+let claveIdempotencia = sessionStorage.getItem(CLAVE_IDEMPOTENCIA_STORAGE);
+
+function crearClaveIdempotencia() {
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-');
+}
+
+function obtenerClaveIdempotencia() {
+  if (!claveIdempotencia) {
+    claveIdempotencia = crearClaveIdempotencia();
+    sessionStorage.setItem(CLAVE_IDEMPOTENCIA_STORAGE, claveIdempotencia);
+  }
+  return claveIdempotencia;
+}
+
 function actualizarContador(inputId, contadorId, max) {
   const input = document.getElementById(inputId);
   const contador = document.getElementById(contadorId);
@@ -124,6 +150,7 @@ function validarFormularioCheckout() {
   const telefono = (telInput?.value || '').replace(/\D/g, '');
   const notas = (notasInput?.value || '').trim();
   const metodoPago = metodoInput?.value || '';
+  const camposPorRevisar = [];
 
   if (telInput && telInput.value !== telefono) {
     telInput.value = telefono;
@@ -137,6 +164,7 @@ function validarFormularioCheckout() {
       'chk-direccion-error',
       'Ingresa una dirección completa de entre 10 y 255 caracteres.'
     );
+    camposPorRevisar.push('Dirección de entrega');
     valido = false;
   } else {
     mostrarErrorCampo('chk-direccion', 'chk-direccion-error', '');
@@ -148,6 +176,7 @@ function validarFormularioCheckout() {
       'chk-referencias-error',
       'Las referencias no pueden superar 150 caracteres.'
     );
+    camposPorRevisar.push('Referencias de entrega');
     valido = false;
   } else {
     mostrarErrorCampo('chk-referencias', 'chk-referencias-error', '');
@@ -159,6 +188,7 @@ function validarFormularioCheckout() {
       'chk-telefono-error',
       'El teléfono debe tener exactamente 10 dígitos.'
     );
+    camposPorRevisar.push('Teléfono de contacto');
     valido = false;
   } else {
     mostrarErrorCampo('chk-telefono', 'chk-telefono-error', '');
@@ -170,6 +200,7 @@ function validarFormularioCheckout() {
       'chk-notas-error',
       'Las notas no pueden superar 150 caracteres.'
     );
+    camposPorRevisar.push('Notas para el repartidor');
     valido = false;
   } else {
     mostrarErrorCampo('chk-notas', 'chk-notas-error', '');
@@ -181,19 +212,25 @@ function validarFormularioCheckout() {
       pagoErr.textContent = 'Selecciona un método de pago.';
       pagoErr.hidden = false;
     }
+    camposPorRevisar.push('Método de pago');
     valido = false;
   } else if (pagoErr) {
     pagoErr.hidden = true;
   }
 
-  if (!valido) return null;
+  if (!valido) {
+    return { datosEntrega: null, camposPorRevisar };
+  }
 
   return {
-    direccion_entrega_texto: direccion,
-    referencias_entrega: referencias,
-    telefono_contacto: telefono,
-    notas_entrega: notas,
-    metodo_pago: metodoPago,
+    datosEntrega: {
+      direccion_entrega_texto: direccion,
+      referencias_entrega: referencias,
+      telefono_contacto: telefono,
+      notas_entrega: notas,
+      metodo_pago: metodoPago,
+    },
+    camposPorRevisar,
   };
 }
 
@@ -264,7 +301,7 @@ function mostrarConfirmacionLocal(pedido) {
 
 async function verificarSeguimientoDisponible() {
   try {
-    const res = await fetch('seguimiento.html', { method: 'HEAD' });
+    const res = await fetch('seguimiento-pedido.html', { method: 'HEAD' });
     return res.ok;
   } catch {
     return false;
@@ -426,8 +463,18 @@ async function inicializarCheckout() {
       return;
     }
 
-    const datosEntrega = validarFormularioCheckout();
-    if (!datosEntrega) return;
+    const validacion = validarFormularioCheckout();
+    if (!validacion.datosEntrega) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'Faltan datos por completar',
+        text: `Completa o corrige: ${validacion.camposPorRevisar.join(', ')}.`,
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: '#fbbf24',
+      });
+      return;
+    }
+    const datosEntrega = validacion.datosEntrega;
 
     const btnSubmit = document.getElementById('btn-confirmar-pedido');
     const textoOriginal = btnSubmit.textContent;
@@ -448,10 +495,13 @@ async function inicializarCheckout() {
 
       const res = await apiFetch('pedidos.php', {
         method: 'POST',
+        headers: { 'Idempotency-Key': obtenerClaveIdempotencia() },
         body: JSON.stringify(payload),
       });
 
       const pedido = res.pedido;
+      sessionStorage.removeItem(CLAVE_IDEMPOTENCIA_STORAGE);
+      claveIdempotencia = null;
       vaciarCarrito();
 
       const haySeguimiento = await verificarSeguimientoDisponible();
@@ -464,7 +514,7 @@ async function inicializarCheckout() {
       });
 
       if (haySeguimiento) {
-        window.location.href = `seguimiento.html?folio=${encodeURIComponent(pedido.folio)}`;
+        window.location.href = `seguimiento-pedido.html?folio=${encodeURIComponent(pedido.folio)}`;
         return;
       }
 

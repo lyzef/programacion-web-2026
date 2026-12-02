@@ -134,6 +134,7 @@ CREATE TABLE pedidos (
     id_pedido INT AUTO_INCREMENT PRIMARY KEY,
     folio VARCHAR(25) NOT NULL DEFAULT '' UNIQUE,
     id_usuario INT NOT NULL,
+    clave_idempotencia CHAR(36) NULL,
     id_direccion INT NULL,
     direccion_entrega_texto VARCHAR(255) NOT NULL,
     referencias_entrega VARCHAR(150) NULL,
@@ -169,7 +170,8 @@ CREATE TABLE pedidos (
     ),
     INDEX idx_pedidos_estado_fecha (estado, fecha_creacion),
     INDEX idx_pedidos_pago_fecha (metodo_pago, fecha_creacion),
-    INDEX idx_pedidos_usuario_fecha (id_usuario, fecha_creacion)
+    INDEX idx_pedidos_usuario_fecha (id_usuario, fecha_creacion),
+    CONSTRAINT uq_pedidos_usuario_idempotencia UNIQUE (id_usuario, clave_idempotencia)
 );
 
 CREATE TABLE detalle_pedidos (

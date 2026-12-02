@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Sigue el estado de tu pedido de Carlos JR en tiempo real."
+    />
+    <title>Seguimiento de pedido - Carlos JR</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/seguimiento.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" src="../js/seguimiento/main.js"></script>
+  </head>
+  <body class="pagina-seguimiento">
+    <header class="encabezado">
+      <a
+        class="encabezado__marca"
+        href="../index.html#inicio"
+        aria-label="Carlos JR, inicio"
+      >
+        <span class="encabezado__icono" aria-hidden="true">🍔</span>
+        <span class="encabezado__texto">
+          <strong class="encabezado__nombre">Carlos Jr</strong>
+          <small class="encabezado__eslogan">Comida rapida</small>
+        </span>
+      </a>
+
+      <button
+        id="btn-menu"
+        class="encabezado__hamburguesa"
+        type="button"
+        aria-label="Abrir menú"
+        aria-controls="menu-nav"
+        aria-expanded="false"
+      >
+        ☰
+      </button>
+
+      <nav
+        id="menu-nav"
+        class="encabezado__nav navegacion"
+        aria-label="Barra de navegacion principal"
+      >
+        <ul class="navegacion__lista">
+          <li class="navegacion__item">
+            <a class="navegacion__link" href="../index.html#inicio">Inicio</a>
+          </li>
+          <li class="navegacion__item">
+            <a class="navegacion__link" href="menu.html">Menú</a>
+          </li>
+          <li class="navegacion__item">
+            <a class="navegacion__link" href="../index.html#promociones"
+              >Promociones</a
+            >
+          </li>
+          <li class="navegacion__item">
+            <a class="navegacion__link" href="../index.html#nosotros"
+              >Nosotros</a
+            >
+          </li>
+          <li class="navegacion__item">
+            <a class="navegacion__link" href="../index.html#horarios"
+              >Horarios</a
+            >
+          </li>
+        </ul>
+      </nav>
+
+      <div class="encabezado__acciones">
+        <a
+          id="enlace-supervision"
+          class="encabezado__pedido"
+          href="admin-pedidos.html"
+          hidden
+        >
+          Supervisión
+        </a>
+        <a
+          id="enlace-mis-pedidos"
+          class="encabezado__pedido"
+          href="perfil.html#mis-pedidos"
+        >
+          Mis pedidos
+        </a>
+      </div>
+    </header>
+
+    <main>
+      <section
+        class="seguimiento container py-5"
+        aria-labelledby="seguimiento-titulo"
+      >
+        <!-- Anuncios para lectores de pantalla cuando cambia el estado -->
+        <p id="seguimiento-anuncio" class="visually-hidden" role="status"></p>
+
+        <!-- Cargando / errores -->
+        <div id="seguimiento-estado" class="seguimiento__estado" aria-busy="true">
+          <div class="spinner-border seguimiento__spinner" role="status">
+            <span class="visually-hidden">Cargando</span>
+          </div>
+          <p class="seguimiento__estado-texto">Cargando tu pedido...</p>
+        </div>
+
+        <div id="seguimiento-contenido" hidden>
+          <!-- Encabezado de orden -->
+          <header class="orden">
+            <div class="orden__principal">
+              <p class="orden__eyebrow">SEGUIMIENTO DE PEDIDO</p>
+              <h1 id="seguimiento-titulo" class="orden__folio">
+                <span class="visually-hidden">Pedido </span>
+                <span id="orden-folio"></span>
+              </h1>
+              <span id="orden-insignia" class="badge orden__insignia"></span>
+            </div>
+
+            <dl class="orden__datos">
+              <div class="orden__dato">
+                <dt>Realizado</dt>
+                <dd id="orden-fecha"></dd>
+              </div>
+              <div class="orden__dato">
+                <dt id="orden-eta-etiqueta">Entrega estimada</dt>
+                <dd id="orden-eta"></dd>
+              </div>
+            </dl>
+          </header>
+
+          <!-- Pedido cancelado -->
+          <div
+            id="orden-cancelado"
+            class="alert orden__cancelado"
+            role="alert"
+            hidden
+          >
+            <h2 class="orden__cancelado-titulo">Pedido cancelado</h2>
+            <p class="orden__cancelado-motivo mb-0">
+              <strong>Motivo:</strong> <span id="orden-motivo"></span>
+            </p>
+          </div>
+
+          <!-- Stepper -->
+          <section class="progreso" aria-labelledby="progreso-titulo">
+            <h2 id="progreso-titulo" class="visually-hidden">
+              Avance del pedido
+            </h2>
+            <ol id="stepper" class="stepper"></ol>
+          </section>
+
+          <div class="row g-4 mt-1">
+            <!-- Resumen -->
+            <div class="col-12 col-lg-7">
+              <section class="card resumen" aria-labelledby="resumen-titulo">
+                <div class="card-body">
+                  <h2 id="resumen-titulo" class="resumen__titulo">
+                    Resumen del pedido
+                  </h2>
+                  <ul id="resumen-items" class="list-unstyled resumen__items"></ul>
+
+                  <dl class="resumen__totales">
+                    <div class="resumen__fila">
+                      <dt>Subtotal</dt>
+                      <dd id="total-subtotal"></dd>
+                    </div>
+                    <div class="resumen__fila">
+                      <dt>Envío</dt>
+                      <dd id="total-envio"></dd>
+                    </div>
+                    <div class="resumen__fila resumen__fila--total">
+                      <dt id="total-etiqueta">Total</dt>
+                      <dd id="total-total"></dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+            </div>
+
+            <!-- Entrega -->
+            <div class="col-12 col-lg-5">
+              <section class="card resumen" aria-labelledby="entrega-titulo">
+                <div class="card-body">
+                  <h2 id="entrega-titulo" class="resumen__titulo">
+                    Datos de entrega
+                  </h2>
+                  <dl class="entrega">
+                    <div class="entrega__fila">
+                      <dt>Dirección</dt>
+                      <dd id="entrega-direccion"></dd>
+                    </div>
+                    <div class="entrega__fila">
+                      <dt>Referencias</dt>
+                      <dd id="entrega-referencias"></dd>
+                    </div>
+                    <div class="entrega__fila">
+                      <dt>Teléfono de contacto</dt>
+                      <dd id="entrega-telefono"></dd>
+                    </div>
+                    <div class="entrega__fila">
+                      <dt>Método de pago</dt>
+                      <dd id="entrega-pago"></dd>
+                    </div>
+                    <div class="entrega__fila">
+                      <dt>Notas de entrega</dt>
+                      <dd id="entrega-notas"></dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- Control administrativo (solo rol administrador) -->
+          <section
+            id="control-admin"
+            class="control-admin"
+            aria-labelledby="control-admin-titulo"
+            hidden
+          >
+            <div>
+              <h2 id="control-admin-titulo" class="control-admin__titulo">
+                Control administrativo
+              </h2>
+              <p id="control-admin-ayuda" class="control-admin__ayuda mb-0">
+                Puedes cancelar el pedido mientras no esté entregado ni
+                cancelado.
+              </p>
+            </div>
+            <button
+              id="btn-cancelar"
+              class="btn btn-danger control-admin__boton"
+              type="button"
+            >
+              Cancelar pedido
+            </button>
+          </section>
+
+          <!-- Acciones -->
+          <div class="acciones seguimiento__acciones">
+            <a id="btn-soporte" class="boton boton--primario" href="#">
+              Contactar soporte
+            </a>
+            <a class="boton boton--secundario" href="menu.html">Volver al Menú</a>
+            <a
+              id="btn-supervision"
+              class="boton boton--secundario"
+              href="admin-pedidos.html"
+              hidden
+              >Volver a Supervisión</a
+            >
+            <a
+              id="btn-mis-pedidos"
+              class="boton boton--secundario"
+              href="perfil.html#mis-pedidos"
+              >Ver mis pedidos</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer id="contacto" class="footer">
+      <div class="container">
+        <div class="row g-4">
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Carlos JR</h3>
+            <p>
+              Comida rápida con sabor real. Ingredientes frescos y servicio sin
+              esperas.
+            </p>
+          </section>
+
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Navegación</h3>
+            <ul class="footer__lista">
+              <li class="footer__item">
+                <a href="../index.html#inicio">Inicio</a>
+              </li>
+              <li class="footer__item"><a href="menu.html">Menú</a></li>
+              <li class="footer__item">
+                <a href="../index.html#promociones">Promociones</a>
+              </li>
+              <li class="footer__item">
+                <a href="../index.html#nosotros">Nosotros</a>
+              </li>
+              <li class="footer__item">
+                <a href="../index.html#horarios">Horarios</a>
+              </li>
+            </ul>
+          </section>
+
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Contacto</h3>
+            <p>Tel. 612 212 6676</p>
+            <p>hola@carlosjr.com.mx</p>
+            <p>La Paz, Baja California Sur</p>
+            <p>
+              Horario: Lun–Jue 12:00–22:00, Vie–Sáb 12:00–23:00, Dom
+              12:00–21:00.
+            </p>
+          </section>
+
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Redes</h3>
+            <ul class="footer__lista">
+              <li class="footer__item"><a href="#">Facebook</a></li>
+              <li class="footer__item"><a href="#">Instagram</a></li>
+              <li class="footer__item"><a href="#">Twitter</a></li>
+            </ul>
+          </section>
+
+          <div class="col-12">
+            <hr />
+            <p class="mb-0 text-center">
+              © 2026 Carlos JR. Todos los derechos reservados.
+            </p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

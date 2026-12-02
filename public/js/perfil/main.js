@@ -35,6 +35,10 @@ function renderPedidos(pedidos) {
         <div style="font-size:0.9rem; color:#57534E;">${p.direccion_entrega_texto}</div>
         <div style="font-size:0.85rem; color:#78716C;">${p.fecha_creacion} · Total: <strong>$${Number(p.total).toFixed(2)}</strong> (${p.metodo_pago})</div>
       </div>
+      <a href="seguimiento-pedido.html?id=${p.id_pedido}"
+         style="padding:10px 16px; border:2px solid #FBBF24; border-radius:10px; color:#1A1A1A; font-weight:700; text-decoration:none;">
+        Ver seguimiento
+      </a>
       <button type="button" data-repetir="${p.id_pedido}"
               style="padding:10px 16px; border:none; border-radius:10px; background:#FBBF24; color:#1A1A1A; font-weight:700; cursor:pointer;">
         Repetir pedido
