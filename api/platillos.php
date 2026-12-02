@@ -87,6 +87,12 @@ function obtenerIdObligatorio(): int
 }
 
 $metodo = validarMetodo(['GET', 'POST', 'PUT', 'DELETE']);
+if (
+    $metodo !== 'GET'
+    || ($_GET['incluir_categorias_inactivas'] ?? '') === '1'
+) {
+    requireAuth(['administrador']);
+}
 
 try {
     $catalogo = new CatalogoModel(conectar());

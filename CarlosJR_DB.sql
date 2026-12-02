@@ -3,22 +3,28 @@ CREATE DATABASE carlos_jr
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 USE carlos_jr;
+
 -- ============================================================================
--- 1. USUARIOS Y DIRECCIÓN ÚNICA EDITABLE (1 dirección por usuario)
+-- 1. USUARIOS, DIRECCIÓN ÚNICA EDITABLE Y BITÁCORA DE ACTIVIDAD
 -- ============================================================================
 CREATE TABLE usuarios (
     id_usuario INT AUTO_INCREMENT PRIMARY KEY,
     nombre_completo VARCHAR(120) NOT NULL,
     correo VARCHAR(120) NOT NULL UNIQUE,
-    telefono CHAR(10) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
+    telefono CHAR(10) NULL UNIQUE,
+    password_hash VARCHAR(255) NULL,
     rol ENUM('cliente', 'cocinero', 'repartidor', 'administrador') NOT NULL DEFAULT 'cliente',
     estado ENUM('activo', 'suspendido') NOT NULL DEFAULT 'activo',
+    ultimo_acceso DATETIME NULL,
     fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_usuarios_nombre CHECK (CHAR_LENGTH(TRIM(nombre_completo)) >= 3),
-    CONSTRAINT chk_usuarios_telefono CHECK (telefono REGEXP '^[0-9]{10}$'),
+    CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR telefono REGEXP '^[0-9]{10}$'),
+    CONSTRAINT chk_usuarios_password_estado CHECK (
+        password_hash IS NOT NULL AND CHAR_LENGTH(password_hash) >= 20
+    ),
     INDEX idx_usuarios_rol_estado (rol, estado)
 );
+
 CREATE TABLE direcciones_entrega (
     id_direccion INT AUTO_INCREMENT PRIMARY KEY,
     id_usuario INT NOT NULL,
@@ -31,6 +37,19 @@ CREATE TABLE direcciones_entrega (
     CONSTRAINT chk_dir_texto CHECK (CHAR_LENGTH(TRIM(direccion_completa)) >= 10),
     CONSTRAINT chk_dir_telefono CHECK (telefono_contacto REGEXP '^[0-9]{10}$')
 );
+
+CREATE TABLE bitacora_usuarios (
+    id_bitacora INT AUTO_INCREMENT PRIMARY KEY,
+    id_usuario_afectado INT NOT NULL,
+    id_usuario_actor INT NULL,
+    accion ENUM('registro', 'cambio_rol', 'suspension', 'reactivacion', 'actualizacion_perfil') NOT NULL,
+    detalle VARCHAR(255) NOT NULL,
+    fecha_evento DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_usuario_afectado) REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
+    FOREIGN KEY (id_usuario_actor) REFERENCES usuarios(id_usuario) ON DELETE SET NULL,
+    INDEX idx_bitacora_fecha (fecha_evento DESC)
+);
+
 -- ============================================================================
 -- 2. CATÁLOGO DEL MENÚ (Platillos y extras)
 -- ============================================================================
@@ -41,6 +60,7 @@ CREATE TABLE categorias (
     activa BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_categorias_orden CHECK (orden_visualizacion >= 0)
 );
+
 CREATE TABLE platillos (
     id_platillo INT AUTO_INCREMENT PRIMARY KEY,
     id_categoria INT NOT NULL,
@@ -61,6 +81,7 @@ CREATE TABLE platillos (
     CONSTRAINT chk_platillos_orden CHECK (orden_visualizacion >= 0),
     INDEX idx_platillos_catalogo (activo, disponible, id_categoria)
 );
+
 CREATE TABLE extras_platillo (
     id_extra INT AUTO_INCREMENT PRIMARY KEY,
     id_platillo INT NOT NULL,
@@ -73,6 +94,7 @@ CREATE TABLE extras_platillo (
     CONSTRAINT chk_extras_precio CHECK (precio_adicional >= 0),
     INDEX idx_extras_platillo (id_platillo, activo, disponible)
 );
+
 -- ============================================================================
 -- 3. PARÁMETROS FIJOS, SECUENCIA DE FOLIOS Y HORARIOS
 -- ============================================================================
@@ -88,12 +110,14 @@ CREATE TABLE configuracion_sistema (
         AND costo_envio_fijo >= 0
     )
 );
+
 CREATE TABLE secuencia_folios (
     id_seq TINYINT PRIMARY KEY DEFAULT 1,
     ultimo_numero INT NOT NULL DEFAULT 0,
     CONSTRAINT chk_seq_singleton CHECK (id_seq = 1),
     CONSTRAINT chk_seq_valor CHECK (ultimo_numero >= 0)
 );
+
 CREATE TABLE horarios_atencion (
     id_horario INT AUTO_INCREMENT PRIMARY KEY,
     dia_semana ENUM('lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo') NOT NULL UNIQUE,
@@ -102,6 +126,7 @@ CREATE TABLE horarios_atencion (
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_horario_rango CHECK (hora_cierre > hora_apertura)
 );
+
 -- ============================================================================
 -- 4. PEDIDOS Y TRAZABILIDAD
 -- ============================================================================
@@ -146,6 +171,7 @@ CREATE TABLE pedidos (
     INDEX idx_pedidos_pago_fecha (metodo_pago, fecha_creacion),
     INDEX idx_pedidos_usuario_fecha (id_usuario, fecha_creacion)
 );
+
 CREATE TABLE detalle_pedidos (
     id_detalle INT AUTO_INCREMENT PRIMARY KEY,
     id_pedido INT NOT NULL,
@@ -161,6 +187,7 @@ CREATE TABLE detalle_pedidos (
     INDEX idx_detalle_pedido (id_pedido),
     INDEX idx_detalle_platillo (id_platillo)
 );
+
 CREATE TABLE detalle_pedido_extras (
     id_detalle_extra INT AUTO_INCREMENT PRIMARY KEY,
     id_detalle INT NOT NULL,
@@ -173,6 +200,7 @@ CREATE TABLE detalle_pedido_extras (
     CONSTRAINT chk_detalle_extra_precio CHECK (precio_adicional_historico >= 0),
     INDEX idx_detalle_extras_detalle (id_detalle)
 );
+
 CREATE TABLE historial_estados_pedido (
     id_historial INT AUTO_INCREMENT PRIMARY KEY,
     id_pedido INT NOT NULL,
@@ -185,10 +213,12 @@ CREATE TABLE historial_estados_pedido (
     FOREIGN KEY (id_usuario_responsable) REFERENCES usuarios(id_usuario) ON DELETE RESTRICT,
     INDEX idx_historial_pedido_fecha (id_pedido, fecha_cambio)
 );
+
 -- ============================================================================
--- 5. TRIGGERS DE FOLIO AUTOMÁTICO, DISPONIBILIDAD, TRAZABILIDAD Y ROLES
+-- 5. TRIGGERS DE INTEGRIDAD, BITÁCORA Y TRAZABILIDAD
 -- ============================================================================
 DELIMITER //
+
 CREATE TRIGGER trg_usuarios_before_update
 BEFORE UPDATE ON usuarios
 FOR EACH ROW
@@ -205,6 +235,49 @@ BEGIN
         END IF;
     END IF;
 END//
+
+CREATE TRIGGER trg_usuarios_after_insert
+AFTER INSERT ON usuarios
+FOR EACH ROW
+BEGIN
+    INSERT INTO bitacora_usuarios (id_usuario_afectado, id_usuario_actor, accion, detalle)
+    VALUES (
+        NEW.id_usuario,
+        COALESCE(@app_user_id, NEW.id_usuario),
+        'registro',
+        CONCAT('Cuenta creada (', NEW.rol, ') - Estado: ', NEW.estado)
+    );
+END//
+
+CREATE TRIGGER trg_usuarios_after_update
+AFTER UPDATE ON usuarios
+FOR EACH ROW
+BEGIN
+    IF OLD.estado <> NEW.estado THEN
+        INSERT INTO bitacora_usuarios (id_usuario_afectado, id_usuario_actor, accion, detalle)
+        VALUES (
+            NEW.id_usuario,
+            COALESCE(@app_user_id, NEW.id_usuario),
+            CASE
+                WHEN OLD.estado = 'suspendido' AND NEW.estado = 'activo' THEN 'reactivacion'
+                WHEN NEW.estado = 'suspendido' THEN 'suspension'
+                ELSE 'actualizacion_perfil'
+            END,
+            CONCAT('Estado cambiado de ', OLD.estado, ' a ', NEW.estado)
+        );
+    END IF;
+
+    IF OLD.rol <> NEW.rol THEN
+        INSERT INTO bitacora_usuarios (id_usuario_afectado, id_usuario_actor, accion, detalle)
+        VALUES (
+            NEW.id_usuario,
+            COALESCE(@app_user_id, NEW.id_usuario),
+            'cambio_rol',
+            CONCAT('Rol cambiado de ', OLD.rol, ' a ', NEW.rol)
+        );
+    END IF;
+END//
+
 CREATE TRIGGER trg_pedidos_before_insert
 BEFORE INSERT ON pedidos
 FOR EACH ROW
@@ -215,17 +288,21 @@ BEGIN
     DECLARE v_rol VARCHAR(20);
     DECLARE v_estado_usuario VARCHAR(20);
     DECLARE v_dir_owner INT;
+
     SELECT rol, estado INTO v_rol, v_estado_usuario
     FROM usuarios
     WHERE id_usuario = NEW.id_usuario;
+
     IF v_rol <> 'cliente' OR v_estado_usuario <> 'activo' THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Solo un usuario con rol cliente y estado activo puede confirmar pedidos.';
     END IF;
+
     IF NEW.subtotal <= 0 THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'El subtotal debe ser mayor a 0 y abarcar al menos un producto.';
     END IF;
+
     IF NEW.id_direccion IS NOT NULL THEN
         SELECT id_usuario INTO v_dir_owner FROM direcciones_entrega WHERE id_direccion = NEW.id_direccion;
         IF v_dir_owner IS NULL OR v_dir_owner <> NEW.id_usuario THEN
@@ -233,18 +310,23 @@ BEGIN
                 SET MESSAGE_TEXT = 'La dirección seleccionada no pertenece al usuario.';
         END IF;
     END IF;
+
     SELECT tiempo_estimado_minutos, costo_envio_fijo INTO v_eta_min, v_envio
     FROM configuracion_sistema
     WHERE id_config = 1;
+
     UPDATE secuencia_folios
     SET ultimo_numero = ultimo_numero + 1
     WHERE id_seq = 1;
+
     SELECT ultimo_numero INTO v_seq
     FROM secuencia_folios
     WHERE id_seq = 1;
+
     IF NEW.fecha_creacion IS NULL THEN
         SET NEW.fecha_creacion = CURRENT_TIMESTAMP;
     END IF;
+
     SET NEW.folio = CONCAT('CJR-', DATE_FORMAT(NEW.fecha_creacion, '%Y%m%d'), '-', LPAD(v_seq, 5, '0'));
     SET NEW.estado = 'pendiente';
     SET NEW.motivo_cancelacion = NULL;
@@ -253,6 +335,7 @@ BEGIN
     SET NEW.fecha_entrega_estimada = DATE_ADD(NEW.fecha_creacion, INTERVAL v_eta_min MINUTE);
     SET NEW.id_usuario_ultimo_cambio = NEW.id_usuario;
 END//
+
 CREATE TRIGGER trg_pedidos_after_insert
 AFTER INSERT ON pedidos
 FOR EACH ROW
@@ -263,6 +346,7 @@ BEGIN
         NEW.id_pedido, NEW.id_usuario, NULL, NEW.estado, 'Pedido registrado en Checkout'
     );
 END//
+
 CREATE TRIGGER trg_detalle_pedidos_before_insert
 BEFORE INSERT ON detalle_pedidos
 FOR EACH ROW
@@ -277,6 +361,7 @@ BEGIN
             SET MESSAGE_TEXT = 'Solo se pueden ordenar platillos activos y disponibles.';
     END IF;
 END//
+
 CREATE TRIGGER trg_detalle_extras_before_insert
 BEFORE INSERT ON detalle_pedido_extras
 FOR EACH ROW
@@ -300,6 +385,7 @@ BEGIN
             SET MESSAGE_TEXT = 'El extra seleccionado no corresponde al platillo del pedido.';
     END IF;
 END//
+
 CREATE TRIGGER trg_pedidos_before_update
 BEFORE UPDATE ON pedidos
 FOR EACH ROW
@@ -358,6 +444,7 @@ BEGIN
         END IF;
     END IF;
 END//
+
 CREATE TRIGGER trg_pedidos_after_update
 AFTER UPDATE ON pedidos
 FOR EACH ROW
@@ -374,10 +461,166 @@ BEGIN
         );
     END IF;
 END//
+
+-- ============================================================================
+-- 6. PROCEDIMIENTOS ALMACENADOS (MÓDULO DERECK: USUARIOS, DIRECCIÓN, REPETIR)
+-- ============================================================================
+CREATE PROCEDURE sp_registrar_cliente(
+    IN p_nombre VARCHAR(120),
+    IN p_correo VARCHAR(120),
+    IN p_telefono CHAR(10),
+    IN p_password_hash VARCHAR(255),
+    IN p_direccion VARCHAR(255),
+    IN p_referencias VARCHAR(150),
+    OUT p_id_usuario INT
+)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+        SET @app_user_id = NULL;
+        INSERT INTO usuarios (nombre_completo, correo, telefono, password_hash, rol, estado)
+        VALUES (TRIM(p_nombre), LOWER(TRIM(p_correo)), p_telefono, p_password_hash, 'cliente', 'activo');
+
+        SET p_id_usuario = LAST_INSERT_ID();
+
+        IF p_direccion IS NOT NULL AND CHAR_LENGTH(TRIM(p_direccion)) >= 10 THEN
+            INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto)
+            VALUES (p_id_usuario, TRIM(p_direccion), NULLIF(TRIM(p_referencias), ''), p_telefono);
+        END IF;
+    COMMIT;
+END//
+
+CREATE PROCEDURE sp_cambiar_estado_usuario(
+    IN p_id_admin INT,
+    IN p_id_usuario_objetivo INT,
+    IN p_nuevo_estado VARCHAR(20)
+)
+BEGIN
+    DECLARE v_rol_admin VARCHAR(20);
+    DECLARE v_estado_admin VARCHAR(20);
+
+    SELECT rol, estado INTO v_rol_admin, v_estado_admin
+    FROM usuarios WHERE id_usuario = p_id_admin;
+
+    IF v_rol_admin <> 'administrador' OR v_estado_admin <> 'activo' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Solo un administrador activo puede modificar el estado de usuarios.';
+    END IF;
+
+    IF p_nuevo_estado NOT IN ('activo', 'suspendido') THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Estado destino no permitido.';
+    END IF;
+
+    SET @app_user_id = p_id_admin;
+    UPDATE usuarios
+    SET estado = p_nuevo_estado
+    WHERE id_usuario = p_id_usuario_objetivo;
+END//
+
+CREATE PROCEDURE sp_guardar_direccion_usuario(
+    IN p_id_usuario INT,
+    IN p_direccion VARCHAR(255),
+    IN p_referencias VARCHAR(150),
+    IN p_telefono CHAR(10)
+)
+BEGIN
+    INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto)
+    VALUES (p_id_usuario, TRIM(p_direccion), NULLIF(TRIM(p_referencias), ''), p_telefono)
+    ON DUPLICATE KEY UPDATE
+        direccion_completa = VALUES(direccion_completa),
+        referencias = VALUES(referencias),
+        telefono_contacto = VALUES(telefono_contacto),
+        fecha_actualizacion = NOW();
+END//
+
+CREATE PROCEDURE sp_obtener_datos_repetir_pedido(
+    IN p_id_usuario INT,
+    IN p_id_pedido INT
+)
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pedidos WHERE id_pedido = p_id_pedido AND id_usuario = p_id_usuario
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'El pedido solicitado no pertenece al usuario autenticado.';
+    END IF;
+
+    -- Primer resultset: platillos del pedido histórico vs disponibilidad y precio actual
+    SELECT
+        dp.id_detalle,
+        dp.id_platillo,
+        dp.nombre_platillo_historico,
+        pl.nombre AS nombre_actual,
+        pl.precio AS precio_actual,
+        pl.imagen_url,
+        dp.cantidad,
+        dp.notas_cocina,
+        (pl.id_platillo IS NOT NULL AND pl.activo = TRUE AND pl.disponible = TRUE) AS platillo_disponible
+    FROM detalle_pedidos dp
+    LEFT JOIN platillos pl ON pl.id_platillo = dp.id_platillo
+    WHERE dp.id_pedido = p_id_pedido;
+
+    -- Segundo resultset: extras asociados a cada línea
+    SELECT
+        dpe.id_detalle,
+        dpe.id_extra,
+        dpe.nombre_extra_historico,
+        ep.nombre AS nombre_extra_actual,
+        ep.precio_adicional AS precio_extra_actual,
+        (ep.id_extra IS NOT NULL AND ep.activo = TRUE AND ep.disponible = TRUE) AS extra_disponible
+    FROM detalle_pedido_extras dpe
+    INNER JOIN detalle_pedidos dp ON dp.id_detalle = dpe.id_detalle
+    LEFT JOIN extras_platillo ep ON ep.id_extra = dpe.id_extra
+    WHERE dp.id_pedido = p_id_pedido;
+END//
+
 DELIMITER ;
+
 -- ============================================================================
--- 6. VISTAS SQL 
+-- 7. VISTAS SQL (OPERACIÓN, ANALÍTICA, USUARIOS Y HORARIO EN VIVO)
 -- ============================================================================
+CREATE OR REPLACE VIEW vw_usuarios_admin AS
+SELECT
+    u.id_usuario,
+    u.nombre_completo,
+    u.correo,
+    u.telefono,
+    u.rol,
+    u.estado,
+    u.ultimo_acceso,
+    u.fecha_registro,
+    (d.id_direccion IS NOT NULL) AS tiene_direccion,
+    COUNT(p.id_pedido) AS total_pedidos
+FROM usuarios u
+LEFT JOIN direcciones_entrega d ON d.id_usuario = u.id_usuario
+LEFT JOIN pedidos p ON p.id_usuario = u.id_usuario
+GROUP BY
+    u.id_usuario, u.nombre_completo, u.correo, u.telefono,
+    u.rol, u.estado, u.ultimo_acceso, u.fecha_registro, d.id_direccion;
+
+CREATE OR REPLACE VIEW vw_estado_tienda_hoy AS
+SELECT
+    h.id_horario,
+    h.dia_semana,
+    h.hora_apertura,
+    h.hora_cierre,
+    h.activo AS dia_activo,
+    (h.activo = TRUE AND CURTIME() BETWEEN h.hora_apertura AND h.hora_cierre) AS abierto_ahora,
+    c.tiempo_estimado_minutos,
+    c.costo_envio_fijo
+FROM horarios_atencion h
+CROSS JOIN configuracion_sistema c
+WHERE h.dia_semana = ELT(
+    WEEKDAY(CURDATE()) + 1,
+    'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'
+);
+
 CREATE OR REPLACE VIEW vw_pedidos_monitoreo AS
 SELECT
     p.id_pedido,
@@ -406,6 +649,7 @@ SELECT
 FROM pedidos p
 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
 CROSS JOIN configuracion_sistema c;
+
 CREATE OR REPLACE VIEW vw_ventas_entregadas AS
 SELECT
     p.id_pedido,
@@ -420,6 +664,7 @@ SELECT
 FROM pedidos p
 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
 WHERE p.estado = 'entregado';
+
 CREATE OR REPLACE VIEW vw_ingresos_por_platillo AS
 SELECT
     p.id_pedido,
@@ -440,33 +685,53 @@ LEFT JOIN (
     GROUP BY id_detalle
 ) ex ON ex.id_detalle = dp.id_detalle
 WHERE p.estado = 'entregado';
+
 -- ============================================================================
--- 7. CARGA INICIAL DE CATÁLOGOS Y PARÁMETROS FIJOS DEL SISTEMA
+-- 8. CARGA INICIAL DE CATÁLOGOS, USUARIOS SEMILLA Y PARÁMETROS FIJOS
 -- ============================================================================
 INSERT INTO configuracion_sistema (id_config, tiempo_estimado_minutos, umbral_retraso_minutos, costo_envio_fijo)
 VALUES (1, 67, 30, 35.00);
+
 INSERT INTO secuencia_folios (id_seq, ultimo_numero)
 VALUES (1, 0);
+
+-- Contraseña de prueba para todas las cuentas semilla activas: Admin1234!
+-- Hash generado con PHP password_hash('Admin1234!', PASSWORD_BCRYPT)
+SET @hash_demo = '$2y$10$bgSsoaENOkyUgjLbJXPuAOQV8PSvn6m7639xlY7T/Gj7BGGaPZxIi';
+
+INSERT INTO usuarios (id_usuario, nombre_completo, correo, telefono, password_hash, rol, estado, ultimo_acceso) VALUES
+    (1, 'Ana Martínez', 'admin@carlosjr.com', '6121000001', @hash_demo, 'administrador', 'activo', NOW()),
+    (2, 'Carlos Ruiz', 'cocina@carlosjr.com', '6121000002', @hash_demo, 'cocinero', 'activo', NOW()),
+    (3, 'Lucía Fernández', 'reparto@carlosjr.com', '6121000003', @hash_demo, 'repartidor', 'activo', NOW()),
+    (4, 'Dereck Cliente Demo', 'cliente@carlosjr.com', '6121000004', @hash_demo, 'cliente', 'activo', NOW());
+
+SELECT * FROM usuarios;
+
+INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto) VALUES
+    (4, 'Blvd. Forjadores 1240, Col. Bellavista, La Paz, BCS', 'Casa color crema con portón negro frente al parque', '6121000004');
+
 INSERT INTO categorias (nombre, orden_visualizacion) VALUES
     ('Hamburguesas', 1),
     ('Combos', 2),
     ('Snacks / Acompañamientos', 3),
     ('Bebidas', 4);
+
 INSERT INTO platillos (
-    id_platillo, id_categoria, nombre, descripcion, precio, imagen_url, orden_visualizacion
+    id_platillo, id_categoria, nombre, descripcion, precio, imagen_url, es_promocion, es_favorito, orden_visualizacion
 ) VALUES
-    (1, (SELECT id_categoria FROM categorias WHERE nombre = 'Hamburguesas'), 'Paceña', 'Carne a la parrilla, queso, aguacate y salsa de la casa.', 99.00, '../assets/images/menu/clasico-con-papas-2.jpg', 1),
-    (2, (SELECT id_categoria FROM categorias WHERE nombre = 'Hamburguesas'), 'Psicologa', 'Doble carne, tocino crujiente, queso y salsa BBQ.', 115.00, '../assets/images/menu/clasico-con-papas-2.jpg', 2),
-    (3, (SELECT id_categoria FROM categorias WHERE nombre = 'Hamburguesas'), 'Doblecarne', 'Dos carnes, queso amarillo, cebolla y aderezo especial.', 129.00, '../assets/images/menu/clasica-con-papas.jpg', 3),
-    (4, (SELECT id_categoria FROM categorias WHERE nombre = 'Combos'), 'Combo clasico', 'Hamburguesa clásica, papas doradas y bebida.', 159.00, '../assets/images/menu/clasica-con-papas.jpg', 4),
-    (5, (SELECT id_categoria FROM categorias WHERE nombre = 'Combos'), 'Combo Familiar', 'Cuatro hamburguesas, cuatro papas y cuatro bebidas.', 399.00, '../assets/images/menu/combo-familiar.png', 5),
-    (6, (SELECT id_categoria FROM categorias WHERE nombre = 'Combos'), 'Combo Pareja', 'Dos hamburguesas, papas grandes y dos bebidas.', 219.00, '../assets/images/menu/combo-familiar.png', 6),
-    (7, (SELECT id_categoria FROM categorias WHERE nombre = 'Snacks / Acompañamientos'), 'Papas con Queso', 'Papas crujientes con queso fundido y un toque de especias.', 57.00, '../assets/images/menu/papas-480w.webp', 7),
-    (8, (SELECT id_categoria FROM categorias WHERE nombre = 'Snacks / Acompañamientos'), 'Aros de Cebolla', 'Aros dorados y crujientes, recién preparados.', 49.00, '../assets/images/menu/papas-480w.webp', 8),
-    (9, (SELECT id_categoria FROM categorias WHERE nombre = 'Snacks / Acompañamientos'), 'Boneless de la Casa', 'Pollo empanizado bañado en salsa BBQ o búfalo.', 79.00, '../assets/images/menu/papas-480w.webp', 9),
-    (10, (SELECT id_categoria FROM categorias WHERE nombre = 'Bebidas'), 'Limonada Fresca', 'Limonada preparada al momento, servida bien fría.', 32.00, '../assets/images/menu/limonada_fresca.jpg', 10),
-    (11, (SELECT id_categoria FROM categorias WHERE nombre = 'Bebidas'), 'Agua de Jamaica', 'Agua fresca de jamaica, ligeramente endulzada.', 28.00, '../assets/images/menu/bebida_jamaica.jpg', 11),
-    (12, (SELECT id_categoria FROM categorias WHERE nombre = 'Bebidas'), 'Carlos Milkshake', 'Malteada cremosa con sabor a elegir, servida bien fría.', 55.00, '../assets/images/menu/bebida.webp', 12);
+    (1, 1, 'Paceña', 'Carne a la parrilla, queso, aguacate y salsa de la casa.', 99.00, '../assets/images/menu/clasico-con-papas-2.jpg', FALSE, TRUE, 1),
+    (2, 1, 'Psicologa', 'Doble carne, tocino crujiente, queso y salsa BBQ.', 115.00, '../assets/images/menu/clasico-con-papas-2.jpg', TRUE, FALSE, 2),
+    (3, 1, 'Doblecarne', 'Dos carnes, queso amarillo, cebolla y aderezo especial.', 129.00, '../assets/images/menu/clasica-con-papas.jpg', FALSE, TRUE, 3),
+    (4, 2, 'Combo clasico', 'Hamburguesa clásica, papas doradas y bebida.', 159.00, '../assets/images/menu/clasica-con-papas.jpg', TRUE, FALSE, 4),
+    (5, 2, 'Combo Familiar', 'Cuatro hamburguesas, cuatro papas y cuatro bebidas.', 399.00, '../assets/images/menu/combo-familiar.png', FALSE, FALSE, 5),
+    (6, 2, 'Combo Pareja', 'Dos hamburguesas, papas grandes y dos bebidas.', 219.00, '../assets/images/menu/combo-familiar.png', FALSE, FALSE, 6),
+    (7, 3, 'Papas con Queso', 'Papas crujientes con queso fundido y un toque de especias.', 57.00, '../assets/images/menu/papas-480w.webp', FALSE, FALSE, 7),
+    (8, 3, 'Aros de Cebolla', 'Aros dorados y crujientes, recién preparados.', 49.00, '../assets/images/menu/papas-480w.webp', FALSE, FALSE, 8),
+    (9, 3, 'Boneless de la Casa', 'Pollo empanizado bañado en salsa BBQ o búfalo.', 79.00, '../assets/images/menu/papas-480w.webp', FALSE, FALSE, 9),
+    (10, 4, 'Limonada Fresca', 'Limonada preparada al momento, servida bien fría.', 32.00, '../assets/images/menu/limonada_fresca.jpg', FALSE, FALSE, 10),
+    (11, 4, 'Agua de Jamaica', 'Agua fresca de jamaica, ligeramente endulzada.', 28.00, '../assets/images/menu/bebida_jamaica.jpg', FALSE, FALSE, 11),
+    (12, 4, 'Carlos Milkshake', 'Malteada cremosa con sabor a elegir, servida bien fría.', 55.00, '../assets/images/menu/bebida.webp', FALSE, FALSE, 12);
+
 INSERT INTO horarios_atencion (dia_semana, hora_apertura, hora_cierre, activo) VALUES
     ('lunes',     '12:00:00', '22:00:00', TRUE),
     ('martes',    '12:00:00', '22:00:00', TRUE),
@@ -475,3 +740,13 @@ INSERT INTO horarios_atencion (dia_semana, hora_apertura, hora_cierre, activo) V
     ('viernes',   '12:00:00', '23:00:00', TRUE),
     ('sabado',    '12:00:00', '23:00:00', TRUE),
     ('domingo',   '12:00:00', '21:00:00', TRUE);
+
+-- ============================================================================
+-- 9. CONTROL DE ACCESO: USUARIO DE MÍNIMO PRIVILEGIO PARA LA APP WEB
+-- ============================================================================
+DROP USER IF EXISTS 'carlosjr_app'@'localhost';
+CREATE USER 'carlosjr_app'@'localhost' IDENTIFIED BY 'CJR_App_2026#Secure';
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON carlos_jr.* TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON carlos_jr.* TO 'carlosjr_app'@'localhost';
+FLUSH PRIVILEGES;

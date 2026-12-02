@@ -1,12 +1,20 @@
 import { urlApi } from "../../compartido/rutas.js";
+import { getToken } from "../../compartido/auth.js";
 
 const URL_API = urlApi("platillos.php");
 const URL_CATEGORIAS = urlApi("categorias.php");
 
 async function solicitar(url, metodo = "GET", datos) {
   const opciones = { method: metodo };
+  const token = getToken();
+  if (token) {
+    opciones.headers = { Authorization: `Bearer ${token}` };
+  }
   if (datos) {
-    opciones.headers = { "Content-Type": "application/json" };
+    opciones.headers = {
+      ...opciones.headers,
+      "Content-Type": "application/json",
+    };
     opciones.body = JSON.stringify(datos);
   }
 

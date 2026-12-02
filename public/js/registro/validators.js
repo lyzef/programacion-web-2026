@@ -1,51 +1,22 @@
-export function validarNombre(valor) {
-  const nombre = valor.trim();
-  if (!nombre) return "Ingresa tu nombre completo.";
-  if (nombre.length < 3) return "El nombre debe tener al menos 3 caracteres.";
-  if (nombre.length > 120) {
-    return "El nombre no puede exceder 120 caracteres.";
+export function validarRegistro({ nombre_completo, correo, telefono, password, confirmarPassword, direccion }) {
+  if (!nombre_completo || nombre_completo.trim().length < 3) {
+    return 'El nombre completo debe tener al menos 3 caracteres.';
   }
-  return "";
-}
-
-export function validarCorreo(valor) {
-  const correo = valor.trim();
-  if (!correo) return "Ingresa tu correo electrónico.";
-  if (correo.length > 120) {
-    return "El correo electrónico no puede exceder 120 caracteres.";
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(correo)) {
+    return 'Ingresa un correo electrónico válido.';
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-    return "Ingresa un correo electrónico válido.";
+  if (!/^[0-9]{10}$/.test(telefono)) {
+    return 'El teléfono debe contener exactamente 10 dígitos numéricos.';
   }
-  return "";
-}
-
-export function validarTelefono(valor) {
-  if (!valor) return "Ingresa tu teléfono móvil.";
-  if (!/^\d{10}$/.test(valor)) {
-    return "El teléfono debe tener exactamente 10 dígitos numéricos.";
+  if (!password || password.length < 8) {
+    return 'La contraseña debe tener al menos 8 caracteres.';
   }
-  return "";
-}
-
-export function validarPassword(valor) {
-  if (!valor) return "Ingresa una contraseña.";
-  if (valor.length < 6) {
-    return "La contraseña debe tener al menos 6 caracteres.";
+  if (confirmarPassword !== undefined && password !== confirmarPassword) {
+    return 'Las contraseñas no coinciden.';
   }
-  if (!/[A-Z]/.test(valor)) {
-    return "La contraseña debe incluir al menos una mayúscula.";
+  if (direccion && direccion.trim().length > 0 && direccion.trim().length < 10) {
+    return 'Si agregas dirección inicial, debe tener al menos 10 caracteres.';
   }
-  if (!/\d/.test(valor)) {
-    return "La contraseña debe incluir al menos un número.";
-  }
-  return "";
-}
-
-export function validarConfirmacion(password, confirmacion) {
-  if (!confirmacion) return "Confirma tu contraseña.";
-  if (password !== confirmacion) {
-    return "Las contraseñas no coinciden.";
-  }
-  return "";
+  return null;
 }

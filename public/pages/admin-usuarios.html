@@ -3,11 +3,412 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Control de usuarios y personal interno de Carlos JR."
+    />
     <title>Control de usuarios - Carlos JR</title>
     <link rel="stylesheet" href="../css/admin.css" />
+    <link rel="stylesheet" href="../css/admin-usuarios.css" />
   </head>
   <body class="admin-page">
     <div id="admin-sidebar"></div>
+
+    <div class="admin-shell">
+      <header class="admin-topbar">
+        <div class="admin-breadcrumb">
+          <span>Panel Admin</span>
+          <span class="admin-breadcrumb__separator">›</span>
+          <strong>Control de usuarios</strong>
+        </div>
+        <a class="admin-topbar__action" href="menu.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 5h5v5M10 14 19 5M19 14v5H5V5h5" />
+          </svg>
+          Ver menú público
+        </a>
+      </header>
+
+      <main class="admin-content admin-usuarios">
+        <section
+          class="admin-usuarios__intro"
+          aria-labelledby="admin-usuarios-title"
+        >
+          <div>
+            <h1 id="admin-usuarios-title" class="admin-usuarios__title">
+              Control de usuarios
+            </h1>
+            <p class="admin-usuarios__description">
+              Administra las cuentas y los accesos de tu equipo.
+            </p>
+          </div>
+          <button
+            id="btn-abrir-alta"
+            class="admin-usuarios__btn-primary"
+            type="button"
+          >
+            <span aria-hidden="true">＋</span>
+            Alta de personal
+          </button>
+        </section>
+
+        <section
+          class="admin-usuarios__metrics"
+          aria-label="Resumen de cuentas"
+        >
+          <article class="admin-usuarios__metric admin-usuarios__metric--dark">
+            <span class="admin-usuarios__metric-label">Total de cuentas</span>
+            <strong
+              id="kpi-total"
+              class="admin-usuarios__metric-value admin-usuarios__metric-value--yellow"
+              >00</strong
+            >
+            <small id="kpi-ambito-label" class="admin-usuarios__metric-sub"
+              >Personal interno</small
+            >
+          </article>
+
+          <article class="admin-usuarios__metric">
+            <span class="admin-usuarios__metric-label">Activas</span>
+            <strong
+              id="kpi-activas"
+              class="admin-usuarios__metric-value admin-usuarios__metric-value--green"
+              >00</strong
+            >
+            <small class="admin-usuarios__metric-sub">Acceso habilitado</small>
+          </article>
+
+          <article class="admin-usuarios__metric">
+            <span class="admin-usuarios__metric-label">Suspendidas</span>
+            <strong
+              id="kpi-suspendidas"
+              class="admin-usuarios__metric-value admin-usuarios__metric-value--red"
+              >00</strong
+            >
+            <small class="admin-usuarios__metric-sub"
+              >Sin acceso al sistema</small
+            >
+          </article>
+        </section>
+
+        <div class="admin-usuarios__tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="cuentas">
+            Personal interno
+            <span id="badge-total-tab" class="admin-usuarios__tab-badge"
+              >0</span
+            >
+          </button>
+          <button type="button" class="tab-btn" data-tab="actividad">
+            Registro de actividad
+          </button>
+        </div>
+
+        <!-- TAB 1: LISTADO DE CUENTAS -->
+        <section
+          id="vista-cuentas"
+          class="admin-usuarios__table-card"
+          aria-labelledby="titulo-listado-cuentas"
+        >
+          <header class="admin-usuarios__table-header">
+            <h2 id="titulo-listado-cuentas" class="admin-usuarios__table-title">
+              Listado de cuentas
+            </h2>
+            <small id="subhead-cuentas" class="admin-usuarios__table-subtitle"
+              >Personal interno · 0 cuentas</small
+            >
+          </header>
+
+          <div class="admin-usuarios__filters">
+            <div class="admin-usuarios__search-wrap">
+              <svg
+                class="admin-usuarios__search-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                id="filtro-q"
+                class="admin-usuarios__search-input"
+                type="search"
+                placeholder="Buscar por nombre o correo electrónico"
+              />
+            </div>
+
+            <select
+              id="filtro-ambito"
+              class="admin-usuarios__select"
+              aria-label="Filtrar ámbito"
+            >
+              <option value="interno">Ámbito: Personal interno</option>
+              <option value="todos">Ámbito: Todos (incl. clientes)</option>
+            </select>
+
+            <select
+              id="filtro-rol"
+              class="admin-usuarios__select"
+              aria-label="Filtrar por rol"
+            >
+              <option value="todos">Rol: Todos</option>
+              <option value="administrador">Administrador</option>
+              <option value="cocinero">Cocinero</option>
+              <option value="repartidor">Repartidor</option>
+              <option value="cliente">Cliente</option>
+            </select>
+
+            <select
+              id="filtro-estado"
+              class="admin-usuarios__select"
+              aria-label="Filtrar por estado"
+            >
+              <option value="todos">Estado: Todos</option>
+              <option value="activo">Activa</option>
+              <option value="suspendido">Suspendida</option>
+            </select>
+
+            <span id="texto-resultados" class="admin-usuarios__results-count"
+              >0 resultados</span
+            >
+          </div>
+
+          <div class="admin-usuarios__table-wrap">
+            <table class="admin-usuarios__table">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre y correo</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Último acceso</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-usuarios"></tbody>
+            </table>
+          </div>
+
+          <div class="admin-usuarios__pagination">
+            <span id="texto-paginacion">Mostrando 0–0 de 0 cuentas</span>
+            <div id="contenedor-paginacion" class="admin-usuarios__pages"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: REGISTRO DE ACTIVIDAD -->
+        <section
+          id="vista-actividad"
+          class="admin-usuarios__table-card admin-usuarios__table-card--hidden"
+          aria-labelledby="titulo-registro-actividad"
+        >
+          <header class="admin-usuarios__table-header">
+            <h2
+              id="titulo-registro-actividad"
+              class="admin-usuarios__table-title"
+            >
+              Registro de actividad de cuentas
+            </h2>
+          </header>
+
+          <div class="admin-usuarios__table-wrap">
+            <table class="admin-usuarios__table">
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Acción</th>
+                  <th scope="col">Usuario afectado</th>
+                  <th scope="col">Detalle</th>
+                  <th scope="col">Responsable</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-actividad"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <p class="admin-usuarios__security-note">
+          <span aria-hidden="true">🛡️</span>
+          La suspensión deshabilita el acceso y conserva el historial de la
+          cuenta.
+        </p>
+      </main>
+
+      <footer class="admin-footer">
+        <strong>Carlos JR</strong>
+        <span>© 2026 Carlos JR. Todos los derechos reservados.</span>
+      </footer>
+    </div>
+
+    <!-- MODAL: CREAR CUENTA DE PERSONAL -->
+    <div id="modal-alta" class="modal-overlay" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-card__top">
+          <span class="modal-card__badge-icon" aria-hidden="true">＋</span>
+          <button
+            type="button"
+            class="modal-card__close"
+            data-close="modal-alta"
+            aria-label="Cerrar"
+          >
+            ✕
+          </button>
+        </div>
+
+        <h2 class="modal-card__title">Crear cuenta de personal</h2>
+        <p class="modal-card__subtitle">
+          La cuenta quedará activa y podrá iniciar sesión inmediatamente.
+        </p>
+
+        <form id="form-alta-personal" class="modal-card__form-grid">
+          <div class="modal-card__row-2">
+            <label class="modal-card__label"
+              >Nombre *
+              <input
+                id="alta-nombre"
+                class="modal-card__input"
+                type="text"
+                name="nombre"
+                required
+                placeholder="Elena"
+              />
+            </label>
+            <label class="modal-card__label"
+              >Apellidos *
+              <input
+                id="alta-apellidos"
+                class="modal-card__input"
+                type="text"
+                name="apellidos"
+                required
+                placeholder="García"
+              />
+            </label>
+          </div>
+
+          <label class="modal-card__label"
+            >Correo corporativo *
+            <input
+              id="alta-correo"
+              class="modal-card__input"
+              type="email"
+              name="correo"
+              required
+              placeholder="elena.garcia@carlosjr.com"
+            />
+          </label>
+
+          <label class="modal-card__label"
+            >Teléfono (10 dígitos, opcional)
+            <input
+              id="alta-telefono"
+              class="modal-card__input"
+              type="tel"
+              name="telefono"
+              maxlength="10"
+              placeholder="6121234567"
+            />
+          </label>
+
+          <label class="modal-card__label"
+            >            Rol *
+            <select id="alta-rol" name="rol" class="modal-card__select" required>
+              <option value="">Seleccionar rol</option>
+              <option value="administrador">Administrador</option>
+              <option value="cocinero">Cocinero</option>
+              <option value="repartidor">Repartidor</option>
+            </select>
+            <small class="modal-card__hint"
+              >El rol determina las acciones y los datos disponibles.</small
+            >
+          </label>
+
+          <label class="modal-card__label"
+            >Contraseña inicial *
+            <input
+              id="alta-password"
+              class="modal-card__input"
+              type="password"
+              name="password"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            />
+            <small class="modal-card__hint">Mínimo 8 caracteres.</small>
+          </label>
+
+          <p class="modal-card__required-note">* Campos obligatorios</p>
+
+          <div class="modal-card__actions">
+            <button
+              type="button"
+              class="modal-card__btn-cancel"
+              data-close="modal-alta"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="admin-usuarios__btn-primary modal-card__btn-submit"
+            >
+              Crear cuenta
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: SUSPENDER CUENTA -->
+    <div
+      id="modal-suspender"
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div class="modal-card modal-card--compact">
+        <div class="modal-card__top">
+          <button
+            type="button"
+            class="modal-card__close"
+            data-close="modal-suspender"
+            aria-label="Cerrar"
+          >
+            ✕
+          </button>
+        </div>
+
+        <h2 class="modal-card__title">¿Suspender esta cuenta?</h2>
+        <p id="suspender-usuario-info" class="modal-card__subtitle"></p>
+
+        <p class="modal-card__body-text">
+          Se cerrarán sus sesiones y no podrá acceder al sistema hasta que un
+          administrador reactive su cuenta.
+        </p>
+
+        <p class="admin-usuarios__security-note">
+          Sus datos y su historial no se eliminarán.
+        </p>
+
+        <div class="modal-card__actions">
+          <button
+            type="button"
+            class="modal-card__btn-cancel"
+            data-close="modal-suspender"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            id="btn-confirmar-suspender"
+            class="modal-card__btn-danger"
+          >
+            Suspender cuenta
+          </button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="../js/admin/sidebar/main.js"></script>
+    <script type="module" src="../js/admin/usuarios/main.js"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
 import { inicializarNavegacion } from "../compartido/navegacion.js";
 import { guardarStorage, leerStorage } from "../compartido/storage.js";
 import { obtenerCategorias, obtenerProductos } from "./api.js";
+import { iniciarBannerHorario } from '../compartido/horario-banner.js';
 import {
   actualizarFiltrosUI,
   actualizarProductosUI,
@@ -11,6 +12,7 @@ import {
   renderizarProductos,
 } from "./ui.js";
 
+iniciarBannerHorario();
 inicializarNavegacion();
 
 export async function inicializarMenu() {

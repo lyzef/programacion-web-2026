@@ -22,6 +22,10 @@ import {
   renderizarCategorias,
   renderizarPlatillos,
 } from "./ui.js";
+import { protegerRuta } from "../../compartido/auth.js";
+
+const usuario = await protegerRuta(["administrador"]);
+if (!usuario) throw new Error("Acceso restringido");
 
 const lista = document.getElementById("lista-platillos");
 const conteoPlatillos = document.getElementById("conteo-platillos");

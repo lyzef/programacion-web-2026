@@ -1,72 +1,45 @@
-import {
-  validarConfirmacion,
-  validarCorreo,
-  validarNombre,
-  validarPassword,
-  validarTelefono,
-} from "./validators.js";
-import Swal from "../../vendor/sweetalert2.esm.all.js";
-import { limpiarErrores, mostrarErrores, mostrarEstado } from "./ui.js";
+import { apiFetch, guardarSesion, getPagesBase } from '../compartido/auth.js';
+import { validarRegistro } from './validators.js';
+import { mostrarError, mostrarExito } from './ui.js';
 
-const formulario = document.querySelector("#form-registro");
-if (!formulario) {
-  throw new Error("No se encontró el formulario de registro.");
-}
+const form = document.querySelector('#form-registro') || document.querySelector('form');
 
-let mostrarMensajes = false;
+if (form) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
 
-function validarCampos() {
-  const campos = formulario.elements;
+    const payload = {
+      nombre_completo: (fd.get('nombre_completo') || fd.get('nombre') || '').toString().trim(),
+      correo: (fd.get('correo') || fd.get('email') || '').toString().trim(),
+      telefono: (fd.get('telefono') || '').toString().replace(/\D/g, ''),
+      password: (fd.get('password') || '').toString(),
+      confirmarPassword: fd.get('confirmar_password')?.toString(),
+      direccion: (fd.get('direccion') || '').toString().trim(),
+      referencias: (fd.get('referencias') || '').toString().trim()
+    };
 
-  campos.nombre.setCustomValidity(validarNombre(campos.nombre.value));
-  campos.correo.setCustomValidity(validarCorreo(campos.correo.value));
-  campos.telefono.setCustomValidity(validarTelefono(campos.telefono.value));
-  campos.password.setCustomValidity(validarPassword(campos.password.value));
-  campos.confirmar_password.setCustomValidity(
-    validarConfirmacion(campos.password.value, campos.confirmar_password.value),
-  );
+    const error = validarRegistro(payload);
+    if (error) {
+      await mostrarError(error);
+      return;
+    }
 
-  return formulario.checkValidity();
-}
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
 
-function actualizarErrores() {
-  if (!mostrarMensajes) return;
-  validarCampos();
-  mostrarErrores(formulario);
-}
-
-formulario.addEventListener("input", actualizarErrores);
-formulario.addEventListener("change", actualizarErrores);
-
-formulario.addEventListener("submit", (evento) => {
-  evento.preventDefault();
-  limpiarErrores(formulario);
-  mostrarMensajes = true;
-
-  if (!validarCampos()) {
-    mostrarErrores(formulario);
-    formulario.querySelector(":invalid").focus();
-    return;
-  }
-
-  const datos = Object.fromEntries(new FormData(formulario));
-  mostrarEstado(
-    formulario,
-    "¡Gracias, " + datos.nombre + "! Tu cuenta se ha creado correctamente.",
-    "exito",
-  );
-
-  Swal.fire({
-    icon: "success",
-    title: "¡Cuenta creada!",
-    text: "Gracias, " + datos.nombre + ". Tu cuenta se ha creado correctamente.",
-    confirmButtonText: "Ir al menú",
-    confirmButtonColor: "#fbbf24",
-  }).then(() => {
-    formulario.reset();
-    mostrarMensajes = false;
-    limpiarErrores(formulario);
-    window.location.href = "menu.html";
+    try {
+      const res = await apiFetch('auth.php?action=register', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      guardarSesion(res.token, res.usuario);
+      await mostrarExito('Tu cuenta ha sido creada. ¡Ya puedes ordenar!');
+      window.location.href = `${getPagesBase()}/menu.html`;
+    } catch (err) {
+      await mostrarError(err.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
-});
-
+}
