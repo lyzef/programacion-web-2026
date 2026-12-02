@@ -7,10 +7,13 @@
   <link rel="stylesheet" href="../css/styles.css" />
 </head>
 <body style="background:#FDF9E7; color:#1A1A1A; font-family:system-ui, sans-serif; margin:0;">
-  <header style="background:#1A1A1A; color:#fff; padding:16px 24px; display:flex; justify-content:space-between; align-items:center;">
-    <a href="./menu.html" style="color:#FBBF24; text-decoration:none; font-weight:700;">← Volver al Menú</a>
-    <strong>Mi Perfil y Pedidos</strong>
-    <button id="btn-logout" style="background:#DC2626; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer;">Cerrar sesión</button>
+  <header style="background:#1A1A1A; color:#fff; padding:16px 24px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+    <a href="./menu.html" style="display:inline-flex; align-items:center; gap:8px; color:#FBBF24; text-decoration:none; font-weight:700;">
+      <img src="../assets/images/inicio/Logo.png" width="44" height="44" alt="" style="border-radius:50%; object-fit:cover;" />
+      <span>← Volver al Menú</span>
+    </a>
+    <strong style="flex:1 1 140px; text-align:center;">Mi Perfil y Pedidos</strong>
+    <button id="btn-logout" style="margin-left:auto; background:#DC2626; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer;">Cerrar sesión</button>
   </header>
 
   <main style="max-width:1050px; margin:24px auto; padding:0 16px; display:grid; gap:24px;">
