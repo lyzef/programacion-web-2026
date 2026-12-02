@@ -4,23 +4,15 @@ import { obtenerEstadoTienda } from '../compartido/horario-banner.js';
 
 export async function inicializarCheckoutDereck({
   contenedorDireccionSelector = '#checkout-direccion-box',
-  selectMetodoPagoSelector = '#checkout-metodo-pago'
+  selectMetodoPagoSelector = '#checkout-metodo-pago',
 } = {}) {
-  const usuario = await protegerRuta(['cliente']);
+  const usuario = await protegerRuta(['cliente'], { guardarDestino: true });
   if (!usuario) return null;
 
-  // 1. Validar que la tienda esté abierta según horarios_atencion
+  // Catálogo informativo de horarios y parámetros fijos (no bloquea pedidos)
   const { estado_hoy } = await obtenerEstadoTienda(true);
-  if (!estado_hoy.abierto_ahora) {
-    await Swal.fire({
-      icon: 'warning',
-      title: 'Tienda cerrada',
-      text: `Nuestro horario de hoy (${estado_hoy.dia_semana}) es de ${estado_hoy.hora_apertura} a ${estado_hoy.hora_cierre}.`
-    });
-    return { permitido: false, estado_hoy };
-  }
 
-  // 2. Cargar dirección única del cliente desde direcciones_entrega
+  // Cargar dirección única del cliente desde direcciones_entrega
   const perfil = await apiFetch('perfil.php');
   const box = document.querySelector(contenedorDireccionSelector);
   let direccionActual = perfil.direccion;
@@ -47,22 +39,33 @@ export async function inicializarCheckoutDereck({
       </div>
     `;
 
-    document.getElementById('btn-guardar-dir-checkout')?.addEventListener('click', async () => {
-      try {
-        const res = await apiFetch('perfil.php?action=direccion', {
-          method: 'PUT',
-          body: JSON.stringify({
-            direccion_completa: document.getElementById('chk-dir-texto').value,
-            referencias: document.getElementById('chk-dir-ref').value,
-            telefono_contacto: document.getElementById('chk-dir-tel').value
-          })
-        });
-        direccionActual = res.direccion;
-        Swal.fire({ icon: 'success', title: 'Dirección guardada', timer: 1200, showConfirmButton: false });
-      } catch (err) {
-        Swal.fire({ icon: 'error', title: 'Dirección inválida', text: err.message });
-      }
-    });
+    document
+      .getElementById('btn-guardar-dir-checkout')
+      ?.addEventListener('click', async () => {
+        try {
+          const res = await apiFetch('perfil.php?action=direccion', {
+            method: 'PUT',
+            body: JSON.stringify({
+              direccion_completa: document.getElementById('chk-dir-texto').value,
+              referencias: document.getElementById('chk-dir-ref').value,
+              telefono_contacto: document.getElementById('chk-dir-tel').value,
+            }),
+          });
+          direccionActual = res.direccion;
+          Swal.fire({
+            icon: 'success',
+            title: 'Dirección guardada',
+            timer: 1200,
+            showConfirmButton: false,
+          });
+        } catch (err) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Dirección inválida',
+            text: err.message,
+          });
+        }
+      });
   }
 
   return {
@@ -74,12 +77,21 @@ export async function inicializarCheckoutDereck({
       return {
         id_usuario: usuario.id_usuario,
         id_direccion: direccionActual?.id_direccion || null,
-        direccion_entrega_texto: document.getElementById('chk-dir-texto')?.value.trim() || direccionActual?.direccion_completa || '',
-        referencias_entrega: document.getElementById('chk-dir-ref')?.value.trim() || direccionActual?.referencias || '',
-        telefono_contacto: document.getElementById('chk-dir-tel')?.value.trim() || direccionActual?.telefono_contacto || usuario.telefono,
+        direccion_entrega_texto:
+          document.getElementById('chk-dir-texto')?.value.trim() ||
+          direccionActual?.direccion_completa ||
+          '',
+        referencias_entrega:
+          document.getElementById('chk-dir-ref')?.value.trim() ||
+          direccionActual?.referencias ||
+          '',
+        telefono_contacto:
+          document.getElementById('chk-dir-tel')?.value.trim() ||
+          direccionActual?.telefono_contacto ||
+          usuario.telefono,
         metodo_pago: metodoPagoEl?.value || 'efectivo',
-        costo_envio: estado_hoy.costo_envio_fijo
+        costo_envio: estado_hoy.costo_envio_fijo,
       };
-    }
+    },
   };
 }

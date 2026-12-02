@@ -22,6 +22,12 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap"
       rel="stylesheet"
     />
+    <script
+      src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+      integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+      crossorigin="anonymous"
+      defer
+    ></script>
     <script type="module" src="../js/menu/main.js"></script>
   </head>
   <body class="pagina-menu">
@@ -86,8 +92,12 @@
       <div class="encabezado__acciones">
         <a class="encabezado__pedido" href="registro.html"> Entrar </a>
         <button
+          id="btn-abrir-carrito"
           class="encabezado__carrito"
           type="button"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#panel-carrito"
+          aria-controls="panel-carrito"
           aria-label="Mi pedido, 0 productos"
         >
           <svg
@@ -188,6 +198,181 @@
       </section>
 
     </main>
+
+    <!-- Modal de personalización de platillo -->
+    <div
+      class="modal fade menu-modal"
+      id="modal-personalizar-platillo"
+      tabindex="-1"
+      aria-labelledby="modal-platillo-titulo"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form
+          id="form-personalizar-platillo"
+          class="modal-content menu-modal__contenido menu-modal__formulario"
+        >
+          <div class="modal-header menu-modal__cabecera">
+            <div>
+              <span
+                id="modal-platillo-categoria"
+                class="badge menu-modal__etiqueta"
+              ></span>
+              <h2 id="modal-platillo-titulo" class="modal-title menu-modal__titulo">
+                Personalizar platillo
+              </h2>
+            </div>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Cerrar"
+            ></button>
+          </div>
+
+          <div class="modal-body menu-modal__cuerpo">
+            <div class="menu-modal__media">
+              <img
+                id="modal-platillo-imagen"
+                class="menu-modal__imagen"
+                src=""
+                alt=""
+                width="320"
+                height="200"
+              />
+            </div>
+
+            <div class="menu-modal__resumen">
+              <p
+                id="modal-platillo-descripcion"
+                class="menu-modal__descripcion"
+              ></p>
+              <p id="modal-platillo-precio" class="menu-modal__precio"></p>
+            </div>
+
+            <section class="menu-modal__bloque" aria-label="Extras disponibles">
+              <h3 class="menu-modal__subtitulo">Extras opcionales</h3>
+              <div id="modal-extras-lista" class="menu-modal__extras"></div>
+            </section>
+
+            <section class="menu-modal__bloque">
+              <label class="menu-modal__subtitulo" for="modal-notas-cocina">
+                Notas para cocina (opcional)
+              </label>
+              <textarea
+                id="modal-notas-cocina"
+                class="form-control menu-modal__notas"
+                rows="2"
+                maxlength="150"
+                placeholder="Ej. Sin cebolla, aderezo aparte..."
+              ></textarea>
+              <small id="modal-notas-contador" class="menu-modal__contador">
+                0 / 150 caracteres
+              </small>
+            </section>
+
+            <section class="menu-modal__bloque menu-modal__cantidad-fila">
+              <span class="menu-modal__subtitulo mb-0">Cantidad</span>
+              <div class="menu-modal__cantidad-control">
+                <button
+                  id="modal-cantidad-menos"
+                  type="button"
+                  class="menu-modal__cantidad-btn"
+                  aria-label="Disminuir cantidad"
+                >
+                  −
+                </button>
+                <input
+                  id="modal-cantidad-input"
+                  type="number"
+                  class="form-control menu-modal__cantidad-input"
+                  min="1"
+                  max="20"
+                  value="1"
+                  aria-label="Cantidad de platillos"
+                />
+                <button
+                  id="modal-cantidad-mas"
+                  type="button"
+                  class="menu-modal__cantidad-btn"
+                  aria-label="Aumentar cantidad"
+                >
+                  +
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div class="modal-footer menu-modal__pie">
+            <div class="menu-modal__total">
+              <span>Subtotal</span>
+              <strong id="modal-platillo-subtotal">$0.00</strong>
+            </div>
+            <button type="submit" class="menu-modal__agregar">
+              Agregar al pedido
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Panel lateral del carrito -->
+    <aside
+      class="offcanvas offcanvas-end panel-carrito"
+      tabindex="-1"
+      id="panel-carrito"
+      aria-labelledby="panel-carrito-titulo"
+    >
+      <div class="offcanvas-header panel-carrito__cabecera">
+        <div>
+          <p class="panel-carrito__eyebrow">TU PEDIDO</p>
+          <h2 id="panel-carrito-titulo" class="offcanvas-title panel-carrito__titulo">
+            Mi carrito
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="offcanvas"
+          aria-label="Cerrar panel del carrito"
+        ></button>
+      </div>
+
+      <div class="offcanvas-body panel-carrito__cuerpo">
+        <div id="panel-carrito-vacio" class="panel-carrito__vacio" hidden>
+          <p class="panel-carrito__vacio-titulo">Tu carrito está vacío</p>
+          <p class="panel-carrito__vacio-texto">
+            Elige tus hamburguesas, combos o bebidas favoritas del menú para empezar.
+          </p>
+        </div>
+
+        <ul id="panel-carrito-lista" class="panel-carrito__lista"></ul>
+      </div>
+
+      <div id="panel-carrito-pie" class="panel-carrito__pie" hidden>
+        <div class="panel-carrito__totales">
+          <div class="panel-carrito__linea">
+            <span>Subtotal</span>
+            <strong id="panel-carrito-subtotal">$0.00</strong>
+          </div>
+          <p class="panel-carrito__envio-nota">
+            El costo de envío se calcula al avanzar al carrito y checkout.
+          </p>
+        </div>
+        <div class="panel-carrito__acciones">
+          <a href="carrito.html" class="panel-carrito__btn-secundario">
+            Ver carrito completo
+          </a>
+          <button
+            id="btn-panel-checkout"
+            type="button"
+            class="panel-carrito__btn-primario"
+          >
+            Confirmar Pedido / Pagar
+          </button>
+        </div>
+      </div>
+    </aside>
 
     <footer id="contacto" class="footer">
       <div class="container">

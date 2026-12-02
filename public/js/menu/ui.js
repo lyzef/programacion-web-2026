@@ -15,9 +15,12 @@ function crearTarjeta(platillo) {
     ? "col producto"
     : "col producto producto--agotado";
   articulo.dataset.categoria = String(platillo.id_categoria);
+  articulo.dataset.platilloId = String(platillo.id_platillo);
 
   const tarjeta = document.createElement("div");
-  tarjeta.className = "card h-100 producto__tarjeta";
+  tarjeta.className = disponible
+    ? "card h-100 producto__tarjeta producto__tarjeta--interactiva"
+    : "card h-100 producto__tarjeta";
 
   const imagen = document.createElement("img");
   imagen.className = "producto__imagen card-img-top";
@@ -56,15 +59,13 @@ function crearTarjeta(platillo) {
   precio.className = "producto__precio card-text";
   precio.textContent = `$${Number(platillo.precio).toFixed(2)}`;
 
-  let accion;
+  const accion = document.createElement("button");
+  accion.type = "button";
   if (disponible) {
-    accion = document.createElement("a");
     accion.className = "producto__pedir";
-    accion.href = "../index.html#delivery";
-    accion.textContent = "Pedir";
+    accion.dataset.agregarId = String(platillo.id_platillo);
+    accion.textContent = "Agregar";
   } else {
-    accion = document.createElement("button");
-    accion.type = "button";
     accion.className = "producto__pedir producto__pedir--agotado";
     accion.disabled = true;
     accion.setAttribute("aria-disabled", "true");

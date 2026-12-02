@@ -1,8 +1,24 @@
-import { apiFetch, guardarSesion, getPagesBase } from '../compartido/auth.js';
+import {
+  apiFetch,
+  guardarDestinoPostLogin,
+  guardarSesion,
+  getPagesBase,
+  limpiarDestinoPostLogin,
+  obtenerDestinoPostLogin
+} from '../compartido/auth.js';
 import { validarRegistro } from './validators.js';
 import { mostrarError, mostrarExito } from './ui.js';
 
 const form = document.querySelector('#form-registro') || document.querySelector('form');
+const destinoPendiente = obtenerDestinoPostLogin();
+
+if (destinoPendiente) {
+  guardarDestinoPostLogin(destinoPendiente);
+  const enlaceLogin = document.querySelector('a[href="login.html"]');
+  if (enlaceLogin) {
+    enlaceLogin.href = `login.html?next=${encodeURIComponent(destinoPendiente)}`;
+  }
+}
 
 if (form) {
   form.addEventListener('submit', async (e) => {
@@ -35,7 +51,9 @@ if (form) {
       });
       guardarSesion(res.token, res.usuario);
       await mostrarExito('Tu cuenta ha sido creada. ¡Ya puedes ordenar!');
-      window.location.href = `${getPagesBase()}/menu.html`;
+      const destino = obtenerDestinoPostLogin();
+      limpiarDestinoPostLogin();
+      window.location.href = `${getPagesBase()}/${destino || 'menu.html'}`;
     } catch (err) {
       await mostrarError(err.message);
     } finally {

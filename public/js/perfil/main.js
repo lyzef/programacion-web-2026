@@ -71,7 +71,7 @@ async function repetirPedido(idPedido) {
       title: '¡Pedido cargado al carrito!',
       text: `Se agregaron ${res.items.length} producto(s) con precios vigentes.${aviso}`
     });
-    window.location.href = `${getPagesBase()}/menu.html`;
+    window.location.href = `${getPagesBase()}/carrito.html`;
   } catch (err) {
     Swal.fire({ icon: 'error', title: 'Error', text: err.message });
   }

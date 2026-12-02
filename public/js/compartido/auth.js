@@ -1,5 +1,12 @@
 const TOKEN_KEY = 'cjr_auth_token';
 const USER_KEY = 'cjr_auth_user';
+const REDIRECT_KEY = 'cjr_redirect_after_login';
+const DESTINOS_SEGUROS = new Set([
+  'checkout.html',
+  'carrito.html',
+  'perfil.html',
+  'menu.html'
+]);
 
 export const ROLES_POR_PAGINA_ADMIN = {
   'admin-cocina.html': ['administrador', 'cocinero'],
@@ -81,10 +88,48 @@ function redirigirSegunRol(rol) {
   window.location.href = `${getPagesBase()}/${pagina}`;
 }
 
-export async function protegerRuta(rolesPermitidos = null) {
+function normalizarDestinoPostLogin(destino) {
+  if (!destino || typeof destino !== 'string') return null;
+  const limpio = destino.trim().replace(/^.*\//, '').split('?')[0];
+  return DESTINOS_SEGUROS.has(limpio) ? limpio : null;
+}
+
+export function guardarDestinoPostLogin(destino) {
+  const seguro = normalizarDestinoPostLogin(destino);
+  if (seguro) {
+    sessionStorage.setItem(REDIRECT_KEY, seguro);
+  }
+}
+
+export function obtenerDestinoPostLogin() {
+  const params = new URLSearchParams(window.location.search);
+  const desdeQuery = normalizarDestinoPostLogin(params.get('next'));
+  if (desdeQuery) return desdeQuery;
+  return normalizarDestinoPostLogin(sessionStorage.getItem(REDIRECT_KEY));
+}
+
+export function limpiarDestinoPostLogin() {
+  sessionStorage.removeItem(REDIRECT_KEY);
+}
+
+function irALogin({ guardarDestino = false } = {}) {
+  const paginaActual = window.location.pathname.split('/').pop() || '';
+  if (guardarDestino) {
+    const destino = normalizarDestinoPostLogin(paginaActual);
+    if (destino) {
+      guardarDestinoPostLogin(destino);
+      window.location.href = `${getPagesBase()}/login.html?next=${encodeURIComponent(destino)}`;
+      return;
+    }
+  }
+  window.location.href = `${getPagesBase()}/login.html`;
+}
+
+export async function protegerRuta(rolesPermitidos = null, opciones = {}) {
+  const { guardarDestino = false } = opciones;
   const token = getToken();
   if (!token || !getUsuarioActual()) {
-    window.location.href = `${getPagesBase()}/login.html`;
+    irALogin({ guardarDestino });
     return null;
   }
 
@@ -92,20 +137,17 @@ export async function protegerRuta(rolesPermitidos = null) {
   try {
     const response = await apiFetch('auth.php?action=me');
     user = response.usuario;
-  } catch (error) {
-    if (error.status === 401 || error.status === 403) {
-      cerrarSesion(false);
-      window.location.href = `${getPagesBase()}/login.html`;
-      return null;
-    }
-    throw error;
+  } catch {
+    cerrarSesion(false);
+    irALogin({ guardarDestino });
+    return null;
   }
 
   if (!user || (rolesPermitidos && !rolesPermitidos.includes(user.rol))) {
     if (user) {
       redirigirSegunRol(user.rol);
     } else {
-      window.location.href = `${getPagesBase()}/login.html`;
+      irALogin({ guardarDestino });
     }
     return null;
   }

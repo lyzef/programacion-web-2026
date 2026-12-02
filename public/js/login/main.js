@@ -1,21 +1,43 @@
 import Swal from '../../vendor/sweetalert2.esm.all.js';
-import { apiFetch, guardarSesion } from '../compartido/auth.js';
+import {
+  apiFetch,
+  guardarDestinoPostLogin,
+  guardarSesion,
+  limpiarDestinoPostLogin,
+  obtenerDestinoPostLogin
+} from '../compartido/auth.js';
 
 const formLogin = document.getElementById('form-login');
+const destinoPendiente = obtenerDestinoPostLogin();
+
+if (destinoPendiente) {
+  guardarDestinoPostLogin(destinoPendiente);
+  const enlaceRegistro = document.querySelector('a[href="registro.html"]');
+  if (enlaceRegistro) {
+    enlaceRegistro.href = `registro.html?next=${encodeURIComponent(destinoPendiente)}`;
+  }
+}
 
 function redirigirPorRol(rol) {
   switch (rol) {
     case 'administrador':
+      limpiarDestinoPostLogin();
       window.location.href = 'admin-usuarios.html';
       break;
     case 'cocinero':
+      limpiarDestinoPostLogin();
       window.location.href = 'admin-cocina.html';
       break;
     case 'repartidor':
+      limpiarDestinoPostLogin();
       window.location.href = 'admin-repartidor.html';
       break;
-    default:
-      window.location.href = 'menu.html';
+    default: {
+      const destino = obtenerDestinoPostLogin();
+      limpiarDestinoPostLogin();
+      window.location.href = destino || 'menu.html';
+      break;
+    }
   }
 }
 

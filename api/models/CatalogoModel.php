@@ -142,7 +142,21 @@ class CatalogoModel
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
 
-        return array_map([$this, 'formatearPlatillo'], $stmt->fetchAll());
+        $platillos = array_map([$this, 'formatearPlatillo'], $stmt->fetchAll());
+        if ($platillos === []) {
+            return [];
+        }
+
+        $extrasPorPlatillo = $this->cargarExtrasActivosPorPlatillos(
+            array_column($platillos, 'id_platillo')
+        );
+
+        foreach ($platillos as &$platillo) {
+            $platillo['extras'] = $extrasPorPlatillo[$platillo['id_platillo']] ?? [];
+        }
+        unset($platillo);
+
+        return $platillos;
     }
 
     public function obtenerPlatilloPorId(int $id): ?array
@@ -156,7 +170,15 @@ class CatalogoModel
         $stmt->execute([':id' => $id]);
         $fila = $stmt->fetch();
 
-        return $fila ? $this->formatearPlatillo($fila) : null;
+        if (!$fila) {
+            return null;
+        }
+
+        $platillo = $this->formatearPlatillo($fila);
+        $extrasPorPlatillo = $this->cargarExtrasActivosPorPlatillos([$platillo['id_platillo']]);
+        $platillo['extras'] = $extrasPorPlatillo[$platillo['id_platillo']] ?? [];
+
+        return $platillo;
     }
 
     public function crearPlatillo(array $datos): array
@@ -205,6 +227,38 @@ class CatalogoModel
         $stmt->execute([':id' => $id]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    private function cargarExtrasActivosPorPlatillos(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT id_extra, id_platillo, nombre, precio_adicional, disponible, activo
+             FROM extras_platillo
+             WHERE activo = 1 AND disponible = 1 AND id_platillo IN ($placeholders)
+             ORDER BY id_extra ASC"
+        );
+        $stmt->execute($ids);
+
+        $agrupados = [];
+        foreach ($stmt->fetchAll() as $fila) {
+            $idPlatillo = (int) $fila['id_platillo'];
+            $agrupados[$idPlatillo][] = [
+                'id_extra' => (int) $fila['id_extra'],
+                'id_platillo' => $idPlatillo,
+                'nombre' => $fila['nombre'],
+                'precio_adicional' => (float) $fila['precio_adicional'],
+                'disponible' => (bool) $fila['disponible'],
+                'activo' => (bool) $fila['activo'],
+            ];
+        }
+
+        return $agrupados;
     }
 
     private function formatearCategoria(array $fila): array

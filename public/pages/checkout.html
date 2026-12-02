@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Confirma tu dirección de entrega, método de pago y resumen de compra en Carlos JR."
+    />
+    <title>Checkout - Carlos JR</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+      integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="../css/styles.css" />
+    <link rel="stylesheet" href="../css/menu.css" />
+    <link rel="stylesheet" href="../css/checkout.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" src="../js/checkout/main.js"></script>
+  </head>
+  <body class="pagina-menu pagina-checkout">
+    <header class="encabezado checkout-header">
+      <a
+        class="encabezado__marca"
+        href="../index.html#inicio"
+        aria-label="Carlos JR, inicio"
+      >
+        <img
+          class="encabezado__logo"
+          src="../assets/images/inicio/Logo.png"
+          width="56"
+          height="56"
+          alt=""
+        />
+      </a>
+
+      <nav class="checkout-header__nav" aria-label="Navegación de compra">
+        <a class="checkout-header__link" href="carrito.html">← Volver al carrito</a>
+        <a class="checkout-header__link" href="menu.html">Menú</a>
+      </nav>
+
+      <div class="checkout-header__usuario">
+        <span id="checkout-usuario-nombre" class="checkout-header__nombre">
+          Verificando sesión...
+        </span>
+      </div>
+    </header>
+
+    <main id="checkout-main" hidden>
+      <div id="banner-horario-tienda" class="container mt-3"></div>
+
+      <section
+        class="checkout container py-4 py-lg-5"
+        aria-labelledby="checkout-titulo"
+      >
+        <header class="checkout__encabezado">
+          <p class="checkout__eyebrow">FINALIZAR COMPRA</p>
+          <h1 id="checkout-titulo" class="checkout__titulo">Checkout a domicilio</h1>
+          <p class="checkout__descripcion">
+            Verifica tu dirección única de entrega, elige cómo pagar y confirma tu pedido.
+          </p>
+        </header>
+
+        <div id="checkout-vacio" class="checkout__estado-vacio" hidden>
+          <p class="checkout__vacio-icono" aria-hidden="true">🛒</p>
+          <h2 class="checkout__vacio-titulo">No hay productos para confirmar</h2>
+          <p class="checkout__vacio-texto">
+            Tu carrito está vacío. Agrega tus platillos favoritos del menú antes de pasar al checkout.
+          </p>
+          <a href="menu.html" class="checkout__btn-primario">Ir al menú</a>
+        </div>
+
+        <form id="form-checkout" class="checkout__contenido" novalidate hidden>
+          <div class="row g-4 align-items-start">
+            <!-- Columna izquierda: Dirección única y Método de pago -->
+            <div class="col-12 col-lg-7">
+              <section class="checkout-bloque" aria-labelledby="chk-dir-titulo">
+                <div class="checkout-bloque__cabecera">
+                  <h2 id="chk-dir-titulo" class="checkout-bloque__titulo">
+                    1. Dirección de entrega
+                  </h2>
+                  <button
+                    id="btn-guardar-direccion"
+                    type="button"
+                    class="checkout-bloque__accion"
+                  >
+                    Guardar dirección ahora
+                  </button>
+                </div>
+
+                <p class="checkout-bloque__nota">
+                  Solo entregamos a domicilio. Al confirmar el pedido, esta dirección se guardará automáticamente como tu dirección única en tu perfil.
+                </p>
+
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label checkout-bloque__label" for="chk-direccion">
+                      Dirección completa *
+                    </label>
+                    <input
+                      id="chk-direccion"
+                      name="direccion_entrega_texto"
+                      type="text"
+                      class="form-control"
+                      minlength="10"
+                      maxlength="255"
+                      placeholder="Calle, número exterior/interior, colonia y ciudad"
+                      required
+                    />
+                    <div class="d-flex justify-content-between mt-1">
+                      <span id="chk-direccion-error" class="checkout-bloque__error" hidden></span>
+                      <small id="chk-direccion-contador" class="checkout-bloque__contador ms-auto">
+                        0 / 255
+                      </small>
+                    </div>
+                  </div>
+
+                  <div class="col-12">
+                    <label class="form-label checkout-bloque__label" for="chk-referencias">
+                      Referencias de entrega (opcional)
+                    </label>
+                    <input
+                      id="chk-referencias"
+                      name="referencias_entrega"
+                      type="text"
+                      class="form-control"
+                      maxlength="150"
+                      placeholder="Color de casa, portón, entre calles..."
+                    />
+                    <div class="d-flex justify-content-between mt-1">
+                      <span id="chk-referencias-error" class="checkout-bloque__error" hidden></span>
+                      <small id="chk-referencias-contador" class="checkout-bloque__contador ms-auto">
+                        0 / 150
+                      </small>
+                    </div>
+                  </div>
+
+                  <div class="col-12 col-sm-6">
+                    <label class="form-label checkout-bloque__label" for="chk-telefono">
+                      Teléfono de contacto (10 dígitos) *
+                    </label>
+                    <input
+                      id="chk-telefono"
+                      name="telefono_contacto"
+                      type="tel"
+                      inputmode="numeric"
+                      maxlength="10"
+                      class="form-control"
+                      placeholder="6121000004"
+                      required
+                    />
+                    <span id="chk-telefono-error" class="checkout-bloque__error" hidden></span>
+                  </div>
+
+                  <div class="col-12">
+                    <label class="form-label checkout-bloque__label" for="chk-notas">
+                      Notas generales para el repartidor (opcional)
+                    </label>
+                    <textarea
+                      id="chk-notas"
+                      name="notas_entrega"
+                      rows="2"
+                      maxlength="150"
+                      class="form-control"
+                      placeholder="Ej. Tocar el timbre, llamar al llegar..."
+                    ></textarea>
+                    <div class="d-flex justify-content-between mt-1">
+                      <span id="chk-notas-error" class="checkout-bloque__error" hidden></span>
+                      <small id="chk-notas-contador" class="checkout-bloque__contador ms-auto">
+                        0 / 150
+                      </small>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="checkout-bloque mt-4" aria-labelledby="chk-pago-titulo">
+                <h2 id="chk-pago-titulo" class="checkout-bloque__titulo mb-3">
+                  2. Método de pago
+                </h2>
+
+                <div class="checkout-pago" role="radiogroup" aria-label="Método de pago">
+                  <label class="checkout-pago__opcion">
+                    <input
+                      type="radio"
+                      name="metodo_pago"
+                      value="efectivo"
+                      class="form-check-input checkout-pago__radio"
+                      checked
+                    />
+                    <div class="checkout-pago__texto">
+                      <strong>Efectivo</strong>
+                      <span>Paga directamente al repartidor al recibir tu pedido.</span>
+                    </div>
+                  </label>
+
+                  <label class="checkout-pago__opcion">
+                    <input
+                      type="radio"
+                      name="metodo_pago"
+                      value="transferencia"
+                      class="form-check-input checkout-pago__radio"
+                    />
+                    <div class="checkout-pago__texto">
+                      <strong>Transferencia bancaria (SPEI)</strong>
+                      <span>Realiza tu transferencia usando el folio que se generará al confirmar.</span>
+                    </div>
+                  </label>
+                </div>
+                <span id="chk-pago-error" class="checkout-bloque__error" hidden></span>
+
+                <div id="checkout-pago-info" class="checkout-pago__info" aria-live="polite"></div>
+              </section>
+            </div>
+
+            <!-- Columna derecha: Resumen no editable -->
+            <aside class="col-12 col-lg-5" aria-label="Resumen del pedido">
+              <div class="checkout-resumen">
+                <div class="checkout-resumen__cabecera">
+                  <h2 class="checkout-resumen__titulo">Resumen del pedido</h2>
+                  <a href="carrito.html" class="checkout-resumen__editar">Editar carrito</a>
+                </div>
+
+                <ul id="checkout-resumen-lista" class="checkout-resumen__lista"></ul>
+
+                <dl class="checkout-resumen__totales">
+                  <div class="checkout-resumen__fila">
+                    <dt>Subtotal</dt>
+                    <dd id="checkout-subtotal">$0.00</dd>
+                  </div>
+                  <div class="checkout-resumen__fila">
+                    <dt>Costo de envío fijo</dt>
+                    <dd id="checkout-envio">$35.00</dd>
+                  </div>
+                  <div class="checkout-resumen__fila checkout-resumen__fila--eta">
+                    <dt>Entrega estimada</dt>
+                    <dd id="checkout-eta">67 minutos aprox.</dd>
+                  </div>
+                  <div class="checkout-resumen__fila checkout-resumen__fila--total">
+                    <dt>Total final</dt>
+                    <dd id="checkout-total">$0.00</dd>
+                  </div>
+                </dl>
+
+                <div
+                  id="checkout-alerta"
+                  class="alert alert-danger checkout-resumen__alerta"
+                  role="alert"
+                  hidden
+                ></div>
+
+                <button
+                  id="btn-confirmar-pedido"
+                  type="submit"
+                  class="checkout__btn-primario w-100"
+                >
+                  Confirmar pedido
+                </button>
+              </div>
+            </aside>
+          </div>
+        </form>
+
+        <!-- Vista de confirmación si seguimiento.html aún no está disponible -->
+        <section
+          id="checkout-confirmado"
+          class="checkout-confirmacion"
+          aria-live="polite"
+          hidden
+        >
+          <div class="checkout-confirmacion__cabecera">
+            <span class="checkout-confirmacion__badge">PEDIDO CONFIRMADO</span>
+            <h2 class="checkout-confirmacion__titulo">
+              ¡Gracias por tu pedido!
+            </h2>
+            <p class="checkout-confirmacion__folio-texto">
+              Tu número de folio es <strong id="confirm-folio">CJR-</strong>
+            </p>
+          </div>
+
+          <div class="row g-4 mt-2">
+            <div class="col-12 col-md-6">
+              <div class="checkout-confirmacion__tarjeta">
+                <h3>Detalles de entrega y pago</h3>
+                <p><strong>Estado actual:</strong> <span id="confirm-estado">Pendiente</span></p>
+                <p><strong>Entrega estimada:</strong> <span id="confirm-eta"></span></p>
+                <p><strong>Dirección:</strong> <span id="confirm-direccion"></span></p>
+                <p id="confirm-referencias-wrap"><strong>Referencias:</strong> <span id="confirm-referencias"></span></p>
+                <p><strong>Teléfono:</strong> <span id="confirm-telefono"></span></p>
+                <p><strong>Método de pago:</strong> <span id="confirm-metodo-pago"></span></p>
+                <div id="confirm-pago-detalle" class="checkout-confirmacion__pago-box"></div>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <div class="checkout-confirmacion__tarjeta">
+                <h3>Productos ordenados</h3>
+                <ul id="confirm-items" class="checkout-confirmacion__items"></ul>
+                <div class="checkout-confirmacion__totales">
+                  <div><span>Subtotal</span><strong id="confirm-subtotal"></strong></div>
+                  <div><span>Envío</span><strong id="confirm-envio"></strong></div>
+                  <div class="checkout-confirmacion__total-final">
+                    <span>Total pagado</span>
+                    <strong id="confirm-total"></strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="checkout-confirmacion__acciones">
+            <a href="perfil.html" class="checkout__btn-primario">Ver mis pedidos</a>
+            <a href="menu.html" class="checkout__btn-secundario">Volver al menú</a>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer id="contacto" class="footer">
+      <div class="container">
+        <div class="row g-4">
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Carlos JR</h3>
+            <p>
+              Comida rápida con sabor real. Ingredientes frescos y servicio sin
+              esperas.
+            </p>
+          </section>
+
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Navegación</h3>
+            <ul class="footer__lista">
+              <li class="footer__item">
+                <a href="../index.html#inicio">Inicio</a>
+              </li>
+              <li class="footer__item"><a href="menu.html">Menú</a></li>
+              <li class="footer__item"><a href="carrito.html">Carrito</a></li>
+            </ul>
+          </section>
+
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Contacto</h3>
+            <p>Tel. 612 212 6676</p>
+            <p>hola@carlosjr.com.mx</p>
+            <p>La Paz, Baja California Sur</p>
+          </section>
+
+          <section class="footer__seccion col-12 col-md-6 col-xl-3">
+            <h3>Horarios</h3>
+            <p>Lun–Jue 12:00–22:00</p>
+            <p>Vie–Sáb 12:00–23:00</p>
+            <p>Dom 12:00–21:00</p>
+          </section>
+
+          <div class="col-12">
+            <hr />
+            <p class="mb-0 text-center">
+              © 2026 Carlos JR. Todos los derechos reservados.
+            </p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
