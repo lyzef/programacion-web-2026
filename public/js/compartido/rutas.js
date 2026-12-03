@@ -10,11 +10,11 @@ export function resolverRutaImagen(ruta) {
   if (/^(https?:)?\/\//i.test(limpia) || limpia.startsWith("data:")) {
     return limpia;
   }
-  if (limpia.startsWith("/assets/")) {
-    return `..${limpia}`;
-  }
-  if (limpia.startsWith("assets/")) {
-    return `../${limpia}`;
+
+  const enPages = window.location.pathname.includes("/pages/");
+  const sinPrefijo = limpia.replace(/^(\.\.\/|\/)+/, "");
+  if (sinPrefijo.startsWith("assets/")) {
+    return enPages ? `../${sinPrefijo}` : sinPrefijo;
   }
   return limpia;
 }

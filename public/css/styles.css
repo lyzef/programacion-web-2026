@@ -500,6 +500,170 @@ main {
   font-weight: var(--peso-titulo);
 }
 
+.tarjeta--agotada {
+  opacity: 0.78;
+}
+
+.tarjeta--agotada > .etiqueta {
+  background-color: var(--color-borde-oscuro);
+  color: var(--color-bg-blanco);
+}
+
+.tarjeta__agotado,
+.tarjeta__agotado:disabled {
+  background-color: var(--color-borde-oscuro);
+  color: var(--color-texto-secundario-oscuro);
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none;
+  translate: none;
+  scale: 1;
+}
+
+/* 9.1 COMPONENTE: CARRUSEL */
+
+.carrusel {
+  position: relative;
+  margin-top: var(--espaciado-lg);
+}
+
+.tarjetas.carrusel__pista {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--espaciado-lg);
+  margin-top: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 0.25rem 0.25rem 0.75rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-primario) transparent;
+  -webkit-overflow-scrolling: touch;
+  cursor: grab;
+}
+
+.tarjetas.carrusel__pista:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 4px;
+  border-radius: var(--radio-mediano);
+}
+
+.tarjetas.carrusel__pista::-webkit-scrollbar {
+  height: 6px;
+}
+
+.tarjetas.carrusel__pista::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tarjetas.carrusel__pista::-webkit-scrollbar-thumb {
+  background-color: var(--color-primario);
+  border-radius: var(--radio-pildora);
+}
+
+.carrusel--centrado .tarjetas.carrusel__pista {
+  justify-content: center;
+  cursor: default;
+}
+
+.tarjetas.carrusel__pista.carrusel__pista--arrastrando {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.carrusel__pista > .tarjeta {
+  flex: 0 0 calc((100% - 3 * var(--espaciado-lg)) / 4);
+  min-width: 245px;
+  scroll-snap-align: start;
+}
+
+.carrusel__btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 2px solid var(--color-primario);
+  border-radius: 50%;
+  background-color: var(--color-bg-oscuro);
+  color: var(--color-primario);
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease,
+    scale 160ms ease;
+}
+
+.carrusel__btn[hidden] {
+  display: none;
+}
+
+.carrusel__btn--anterior {
+  left: -0.75rem;
+}
+
+.carrusel__btn--siguiente {
+  right: -0.75rem;
+}
+
+.carrusel__btn:hover:not(:disabled),
+.carrusel__btn:focus-visible:not(:disabled) {
+  background-color: var(--color-primario);
+  color: var(--color-bg-oscuro);
+  scale: 1.08;
+}
+
+.carrusel__btn:focus-visible {
+  outline: 2px solid var(--color-bg-blanco);
+  outline-offset: 2px;
+}
+
+.carrusel__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.carrusel__estado {
+  margin: var(--espaciado-md) auto 0;
+  max-width: 36rem;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.carrusel__estado[hidden] {
+  display: none;
+}
+
+.carrusel__enlace-menu {
+  color: var(--color-primario-oscuro);
+  font-weight: var(--peso-titulo);
+  text-decoration: underline;
+  margin-left: 0.35rem;
+}
+
+#promociones .carrusel__estado {
+  color: var(--color-texto-suave);
+}
+
+#favoritos .carrusel__estado {
+  color: var(--color-texto-secundario-oscuro);
+}
+
+#favoritos .carrusel__enlace-menu {
+  color: var(--color-primario);
+}
+
 /* 10. HERO (INICIO) */
 
 #inicio {
@@ -841,8 +1005,13 @@ main {
     max-width: 65%;
   }
 
-  .tarjetas {
+  .tarjetas:not(.carrusel__pista) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .carrusel__pista > .tarjeta {
+    flex: 0 0 calc((100% - var(--espaciado-lg)) / 2);
+    min-width: 240px;
   }
 
   .horarios__lista {
@@ -955,8 +1124,27 @@ main {
     padding: var(--espaciado-sm) var(--espaciado-lg);
   }
 
-  .tarjetas {
+  .tarjetas:not(.carrusel__pista) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .carrusel__pista > .tarjeta {
+    flex: 0 0 82%;
+    min-width: 230px;
+  }
+
+  .carrusel__btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1.4rem;
+  }
+
+  .carrusel__btn--anterior {
+    left: 0.25rem;
+  }
+
+  .carrusel__btn--siguiente {
+    right: 0.25rem;
   }
 
   .horarios__lista {

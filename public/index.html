@@ -126,164 +126,84 @@
         <p class="etiqueta">¡Ofertas vigentes!</p>
         <h2 class="promociones__titulo">Promociones especiales</h2>
 
-        <div class="tarjetas">
-          <article class="tarjeta promociones__tarjeta">
-            <img
-              src="assets/images/menu/clasica-con-papas.jpg"
-              alt="combo duo especial"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">Lunes a Miércoles</p>
-            <p class="tarjeta__titulo">Duo Burger</p>
-            <p class="tarjeta__descripcion">
-              2 burgers con queso a un precio especial.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$129</p>
-              <a href="#delivery" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
-
-          <article class="tarjeta promociones__tarjeta">
-            <img
-              src="assets/images/menu/clasica-con-papas.jpg"
-              alt="combo de hamburguesa clasica con papas"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">Martes y jueves</p>
-            <p class="tarjeta__titulo">2x1 en Burgers</p>
-            <p class="tarjeta__descripcion">Todos los martes y jueves.</p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$89</p>
-              <a href="#delivery" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
-
-          <article class="tarjeta promociones__tarjeta">
-            <img
-              src="assets/images/menu/combo-familiar.png"
-              alt="combo familiar"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">Ahorra $69</p>
-            <p class="tarjeta__titulo">Combo Familiar</p>
-            <p class="tarjeta__descripcion">
-              4 burgers + 4 papas + 4 bebidas a un precio increíble.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$399</p>
-              <a href="#delivery" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
-
-          <article class="tarjeta promociones__tarjeta">
-            <img
-              src="assets/images/menu/combo-familiar.png"
-              alt="combo pareja"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">Fin de semana</p>
-            <p class="tarjeta__titulo">Combo Pareja</p>
-            <p class="tarjeta__descripcion">
-              2 burgers + 2 papas grandes + 2 refrescos.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$219</p>
-              <a href="#delivery" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
+        <div
+          class="carrusel"
+          data-carrusel="promociones"
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Promociones especiales"
+        >
+          <button
+            type="button"
+            class="carrusel__btn carrusel__btn--anterior"
+            data-carrusel-prev="promociones"
+            aria-label="Ver promociones anteriores"
+            hidden
+          >
+            ‹
+          </button>
+          <div
+            id="lista-promociones"
+            class="tarjetas carrusel__pista"
+            tabindex="0"
+            aria-live="polite"
+            aria-busy="true"
+          ></div>
+          <button
+            type="button"
+            class="carrusel__btn carrusel__btn--siguiente"
+            data-carrusel-next="promociones"
+            aria-label="Ver siguientes promociones"
+            hidden
+          >
+            ›
+          </button>
         </div>
+        <p id="estado-promociones" class="carrusel__estado" role="status" aria-live="polite">
+          Cargando promociones...
+        </p>
       </section>
 
       <section id="favoritos" class="favoritos">
         <p class="etiqueta">Lo más pedido</p>
         <h2 class="favoritos__titulo">Nuestros favoritos</h2>
 
-        <div class="tarjetas">
-          <article class="tarjeta favoritos__tarjeta">
-            <img
-              src="assets/images/menu/clasico-con-papas-2.jpg"
-              alt="hamburguesa doble tocino"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">⭐ Popular</p>
-            <p class="tarjeta__titulo">Bacon Supreme</p>
-            <p class="tarjeta__descripcion">
-              Doble carne, tiras de tocino crujiente y salsa BBQ.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$85</p>
-              <a href="#delivery" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
-
-          <article class="tarjeta favoritos__tarjeta">
-            <img
-              src="assets/images/menu/clasico-con-papas-2.jpg"
-              alt="hamburguesa clasica"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">⭐ Popular</p>
-            <p class="tarjeta__titulo">Clásica Carlos JR</p>
-            <p class="tarjeta__descripcion">
-              Carne 200g, queso americano, lechuga, tomate y salsa especial.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$67</p>
-              <a href="pages/menu.html" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
-
-          <article class="tarjeta favoritos__tarjeta">
-            <img
-              src="assets/images/menu/papas-480w.webp"
-              alt="papas clasicas"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">⭐ Popular</p>
-            <p class="tarjeta__titulo">Papas con Queso</p>
-            <p class="tarjeta__descripcion">
-              Papas crujientes con queso fundido y jalapeños al gusto.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$57</p>
-              <a href="pages/menu.html" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
-
-          <article class="tarjeta favoritos__tarjeta">
-            <img
-              src="assets/images/menu/papas-480w.webp"
-              alt="boneless de pollo"
-              width="320"
-              height="200"
-              loading="lazy"
-            />
-            <p class="etiqueta">⭐ Popular</p>
-            <p class="tarjeta__titulo">Boneless Box</p>
-            <p class="tarjeta__descripcion">
-              Pedazos de pechuga empanizados bañados en tu salsa favorita.
-            </p>
-            <div class="tarjeta__pie">
-              <p class="tarjeta__precio">$79</p>
-              <a href="#delivery" class="boton boton--primario">Pedir</a>
-            </div>
-          </article>
+        <div
+          class="carrusel"
+          data-carrusel="favoritos"
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Nuestros favoritos"
+        >
+          <button
+            type="button"
+            class="carrusel__btn carrusel__btn--anterior"
+            data-carrusel-prev="favoritos"
+            aria-label="Ver favoritos anteriores"
+            hidden
+          >
+            ‹
+          </button>
+          <div
+            id="lista-favoritos"
+            class="tarjetas carrusel__pista"
+            tabindex="0"
+            aria-live="polite"
+            aria-busy="true"
+          ></div>
+          <button
+            type="button"
+            class="carrusel__btn carrusel__btn--siguiente"
+            data-carrusel-next="favoritos"
+            aria-label="Ver siguientes favoritos"
+            hidden
+          >
+            ›
+          </button>
         </div>
+        <p id="estado-favoritos" class="carrusel__estado" role="status" aria-live="polite">
+          Cargando favoritos...
+        </p>
       </section>
 
       <section id="nosotros" class="nosotros">
