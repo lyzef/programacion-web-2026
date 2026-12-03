@@ -154,6 +154,12 @@ main {
   width: fit-content;
   color: var(--color-bg-blanco);
   text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.encabezado__marca:hover,
+.encabezado__marca:focus-visible {
+  color: var(--color-primario);
 }
 
 .encabezado__logo {
@@ -186,7 +192,9 @@ main {
 }
 
 .encabezado__nombre {
-  font-size: clamp(1rem, calc(0.8rem + 0.5vw), 1.1rem);
+  font-size: clamp(1.1rem, calc(0.95rem + 0.45vw), 1.3rem);
+  font-weight: var(--peso-titulo);
+  white-space: nowrap;
 }
 
 .encabezado__eslogan {
@@ -195,6 +203,7 @@ main {
   font-size: clamp(0.5rem, calc(0.4rem + 0.2vw), 0.55rem);
   font-weight: var(--peso-titulo);
   letter-spacing: 0.16em;
+  white-space: nowrap;
 }
 
 .navegacion__lista {
