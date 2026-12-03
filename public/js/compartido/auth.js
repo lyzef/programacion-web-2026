@@ -20,7 +20,14 @@ export const ROLES_POR_PAGINA_ADMIN = {
 };
 
 export function getApiBase() {
-  return window.location.pathname.includes('/pages/') ? '../../api' : '../api';
+  const path = window.location.pathname;
+  const enPublic = /\/public(?:\/|$)/.test(path);
+  const enPagina = path.includes('/pages/');
+
+  if (enPublic) {
+    return enPagina ? '../../api' : '../api';
+  }
+  return enPagina ? '../api' : './api';
 }
 
 export function getPagesBase() {
