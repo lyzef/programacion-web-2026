@@ -8,16 +8,14 @@ CREATE TABLE usuarios (
     id_usuario INT AUTO_INCREMENT PRIMARY KEY,
     nombre_completo VARCHAR(120) NOT NULL,
     correo VARBINARY(256) NOT NULL UNIQUE,
-    telefono VARBINARY(32) NULL UNIQUE,
+    telefono VARBINARY(256) NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     rol ENUM('cliente', 'cocinero', 'repartidor', 'administrador') NOT NULL DEFAULT 'cliente',
     estado ENUM('activo', 'suspendido') NOT NULL DEFAULT 'activo',
     ultimo_acceso DATETIME NULL,
     fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_usuarios_nombre CHECK (CHAR_LENGTH(TRIM(nombre_completo)) >= 3),
-    CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR OCTET_LENGTH(telefono) > 0),
-    CONSTRAINT chk_usuarios_password_hash CHECK (CHAR_LENGTH(password_hash) >= 60),
-    INDEX idx_usuarios_rol_estado (rol, estado)
+    CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR OCTET_LENGTH(telefono) > 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE direcciones_entrega (
@@ -25,7 +23,7 @@ CREATE TABLE direcciones_entrega (
     id_usuario INT NOT NULL,
     direccion_completa VARBINARY(512) NOT NULL,
     referencias VARBINARY(256) NULL,
-    telefono_contacto VARBINARY(32) NOT NULL,
+    telefono_contacto VARBINARY(256) NOT NULL,
     fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_direccion_usuario UNIQUE (id_usuario),
     FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
@@ -47,8 +45,7 @@ CREATE TABLE bitacora_usuarios (
         ON UPDATE CASCADE,
     FOREIGN KEY (id_usuario_actor) REFERENCES usuarios(id_usuario)
         ON DELETE SET NULL
-        ON UPDATE CASCADE,
-    INDEX idx_bitacora_fecha (fecha_evento DESC)
+        ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE categorias (
@@ -78,8 +75,7 @@ CREATE TABLE platillos (
     CONSTRAINT chk_platillos_descripcion CHECK (CHAR_LENGTH(TRIM(descripcion)) > 0),
     CONSTRAINT chk_platillos_imagen CHECK (CHAR_LENGTH(TRIM(imagen_url)) > 0),
     CONSTRAINT chk_platillos_precio CHECK (precio > 0),
-    CONSTRAINT chk_platillos_orden CHECK (orden_visualizacion >= 0),
-    INDEX idx_platillos_catalogo (activo, disponible, id_categoria)
+    CONSTRAINT chk_platillos_orden CHECK (orden_visualizacion >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE extras_platillo (
@@ -135,7 +131,7 @@ CREATE TABLE pedidos (
     id_direccion INT NULL,
     direccion_entrega_texto VARCHAR(255) NOT NULL,
     referencias_entrega VARCHAR(150) NULL,
-    telefono_contacto VARBINARY(32) NOT NULL,
+    telefono_contacto VARBINARY(256) NOT NULL,
     notas_entrega VARCHAR(150) NULL,
     metodo_pago ENUM('efectivo', 'transferencia') NOT NULL,
     subtotal DECIMAL(10, 2) NOT NULL,
@@ -171,9 +167,6 @@ CREATE TABLE pedidos (
             AND CHAR_LENGTH(TRIM(motivo_cancelacion)) BETWEEN 5 AND 200
         )
     ),
-    INDEX idx_pedidos_estado_fecha (estado, fecha_creacion),
-    INDEX idx_pedidos_pago_fecha (metodo_pago, fecha_creacion),
-    INDEX idx_pedidos_usuario_fecha (id_usuario, fecha_creacion),
     CONSTRAINT uq_pedidos_usuario_idempotencia UNIQUE (id_usuario, clave_idempotencia)
 ) ENGINE=InnoDB;
 
@@ -210,8 +203,7 @@ CREATE TABLE detalle_pedido_extras (
     FOREIGN KEY (id_extra) REFERENCES extras_platillo(id_extra)
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
-    CONSTRAINT chk_detalle_extra_precio CHECK (precio_adicional_historico >= 0),
-    INDEX idx_detalle_extras_detalle (id_detalle)
+    CONSTRAINT chk_detalle_extra_precio CHECK (precio_adicional_historico >= 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE historial_estados_pedido (
@@ -489,7 +481,7 @@ BEGIN
 END//
 
 -- ============================================================================
--- PROCEDIMIENTOS ALMACENADOS Y TRANSACCIONES ACID
+-- PROCEDIMIENTOS ALMACENADOS Y TRANSACCIONES 
 -- ============================================================================
 DROP PROCEDURE IF EXISTS sp_registrar_cliente//
 CREATE PROCEDURE sp_registrar_cliente(
