@@ -129,22 +129,15 @@ class PedidoModel
             $costoEnvio = round((float) ($config['costo_envio_fijo'] ?? 35.00), 2);
             $total = round($subtotal + $costoEnvio, 2);
 
-            $stmtDir = $this->pdo->prepare(
-                'INSERT INTO direcciones_entrega (
-                    id_usuario, direccion_completa, referencias, telefono_contacto
-                ) VALUES (?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE
-                    direccion_completa = VALUES(direccion_completa),
-                    referencias = VALUES(referencias),
-                    telefono_contacto = VALUES(telefono_contacto),
-                    fecha_actualizacion = NOW()'
-            );
+            $stmtDir = $this->pdo->prepare('CALL sp_guardar_direccion_usuario(?, ?, ?, ?, ?)');
             $stmtDir->execute([
                 $idUsuario,
                 $datos['direccion_entrega_texto'],
                 $datos['referencias_entrega'],
                 $datos['telefono_contacto'],
+                getAesKey(),
             ]);
+            $stmtDir->closeCursor();
 
             $stmtIdDir = $this->pdo->prepare(
                 'SELECT id_direccion FROM direcciones_entrega WHERE id_usuario = ?'

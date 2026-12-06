@@ -4,39 +4,37 @@ CREATE DATABASE carlos_jr
   COLLATE utf8mb4_unicode_ci;
 USE carlos_jr;
 
--- ============================================================================
--- 1. USUARIOS, DIRECCIÓN ÚNICA EDITABLE Y BITÁCORA DE ACTIVIDAD
--- ============================================================================
 CREATE TABLE usuarios (
     id_usuario INT AUTO_INCREMENT PRIMARY KEY,
     nombre_completo VARCHAR(120) NOT NULL,
     correo VARCHAR(120) NOT NULL UNIQUE,
     telefono CHAR(10) NULL UNIQUE,
-    password_hash VARCHAR(255) NULL,
+    password_hash VARCHAR(255) NOT NULL,
     rol ENUM('cliente', 'cocinero', 'repartidor', 'administrador') NOT NULL DEFAULT 'cliente',
     estado ENUM('activo', 'suspendido') NOT NULL DEFAULT 'activo',
     ultimo_acceso DATETIME NULL,
     fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_usuarios_nombre CHECK (CHAR_LENGTH(TRIM(nombre_completo)) >= 3),
     CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR telefono REGEXP '^[0-9]{10}$'),
-    CONSTRAINT chk_usuarios_password_estado CHECK (
-        password_hash IS NOT NULL AND CHAR_LENGTH(password_hash) >= 20
-    ),
+    CONSTRAINT chk_usuarios_password_hash CHECK (CHAR_LENGTH(password_hash) >= 60),
     INDEX idx_usuarios_rol_estado (rol, estado)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE direcciones_entrega (
     id_direccion INT AUTO_INCREMENT PRIMARY KEY,
     id_usuario INT NOT NULL,
-    direccion_completa VARCHAR(255) NOT NULL,
-    referencias VARCHAR(150) NULL,
+    -- Datos personales sensibles almacenados cifrados con AES_ENCRYPT()
+    direccion_completa VARBINARY(512) NOT NULL,
+    referencias VARBINARY(256) NULL,
     telefono_contacto CHAR(10) NOT NULL,
     fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_direccion_usuario UNIQUE (id_usuario),
-    FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
-    CONSTRAINT chk_dir_texto CHECK (CHAR_LENGTH(TRIM(direccion_completa)) >= 10),
+    FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_dir_cifrada CHECK (OCTET_LENGTH(direccion_completa) > 0),
     CONSTRAINT chk_dir_telefono CHECK (telefono_contacto REGEXP '^[0-9]{10}$')
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE bitacora_usuarios (
     id_bitacora INT AUTO_INCREMENT PRIMARY KEY,
@@ -45,21 +43,22 @@ CREATE TABLE bitacora_usuarios (
     accion ENUM('registro', 'cambio_rol', 'suspension', 'reactivacion', 'actualizacion_perfil') NOT NULL,
     detalle VARCHAR(255) NOT NULL,
     fecha_evento DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (id_usuario_afectado) REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
-    FOREIGN KEY (id_usuario_actor) REFERENCES usuarios(id_usuario) ON DELETE SET NULL,
+    FOREIGN KEY (id_usuario_afectado) REFERENCES usuarios(id_usuario)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    FOREIGN KEY (id_usuario_actor) REFERENCES usuarios(id_usuario)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
     INDEX idx_bitacora_fecha (fecha_evento DESC)
-);
+) ENGINE=InnoDB;
 
--- ============================================================================
--- 2. CATÁLOGO DEL MENÚ (Platillos y extras)
--- ============================================================================
 CREATE TABLE categorias (
     id_categoria INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(60) NOT NULL UNIQUE,
     orden_visualizacion INT NOT NULL DEFAULT 0,
     activa BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_categorias_orden CHECK (orden_visualizacion >= 0)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE platillos (
     id_platillo INT AUTO_INCREMENT PRIMARY KEY,
@@ -73,14 +72,16 @@ CREATE TABLE platillos (
     es_favorito BOOLEAN NOT NULL DEFAULT FALSE,
     orden_visualizacion INT NOT NULL DEFAULT 0,
     activo BOOLEAN NOT NULL DEFAULT TRUE,
-    FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria) ON DELETE RESTRICT,
+    FOREIGN KEY (id_categoria) REFERENCES categorias(id_categoria)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
     CONSTRAINT chk_platillos_nombre CHECK (CHAR_LENGTH(TRIM(nombre)) >= 3),
     CONSTRAINT chk_platillos_descripcion CHECK (CHAR_LENGTH(TRIM(descripcion)) > 0),
     CONSTRAINT chk_platillos_imagen CHECK (CHAR_LENGTH(TRIM(imagen_url)) > 0),
     CONSTRAINT chk_platillos_precio CHECK (precio > 0),
     CONSTRAINT chk_platillos_orden CHECK (orden_visualizacion >= 0),
     INDEX idx_platillos_catalogo (activo, disponible, id_categoria)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE extras_platillo (
     id_extra INT AUTO_INCREMENT PRIMARY KEY,
@@ -89,15 +90,14 @@ CREATE TABLE extras_platillo (
     precio_adicional DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     disponible BOOLEAN NOT NULL DEFAULT TRUE,
     activo BOOLEAN NOT NULL DEFAULT TRUE,
-    FOREIGN KEY (id_platillo) REFERENCES platillos(id_platillo) ON DELETE RESTRICT,
+    FOREIGN KEY (id_platillo) REFERENCES platillos(id_platillo)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
     CONSTRAINT chk_extras_nombre CHECK (CHAR_LENGTH(TRIM(nombre)) >= 2),
     CONSTRAINT chk_extras_precio CHECK (precio_adicional >= 0),
     INDEX idx_extras_platillo (id_platillo, activo, disponible)
-);
+) ENGINE=InnoDB;
 
--- ============================================================================
--- 3. PARÁMETROS FIJOS, SECUENCIA DE FOLIOS Y HORARIOS
--- ============================================================================
 CREATE TABLE configuracion_sistema (
     id_config TINYINT PRIMARY KEY DEFAULT 1,
     tiempo_estimado_minutos INT NOT NULL DEFAULT 67,
@@ -109,14 +109,14 @@ CREATE TABLE configuracion_sistema (
         AND umbral_retraso_minutos > 0
         AND costo_envio_fijo >= 0
     )
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE secuencia_folios (
     id_seq TINYINT PRIMARY KEY DEFAULT 1,
     ultimo_numero INT NOT NULL DEFAULT 0,
     CONSTRAINT chk_seq_singleton CHECK (id_seq = 1),
     CONSTRAINT chk_seq_valor CHECK (ultimo_numero >= 0)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE horarios_atencion (
     id_horario INT AUTO_INCREMENT PRIMARY KEY,
@@ -125,11 +125,9 @@ CREATE TABLE horarios_atencion (
     hora_cierre TIME NOT NULL,
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT chk_horario_rango CHECK (hora_cierre > hora_apertura)
-);
+) ENGINE=InnoDB;
 
--- ============================================================================
--- 4. PEDIDOS Y TRAZABILIDAD
--- ============================================================================
+
 CREATE TABLE pedidos (
     id_pedido INT AUTO_INCREMENT PRIMARY KEY,
     folio VARCHAR(25) NOT NULL DEFAULT '' UNIQUE,
@@ -150,9 +148,15 @@ CREATE TABLE pedidos (
     fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     fecha_entrega_estimada DATETIME NOT NULL,
     fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE RESTRICT,
-    FOREIGN KEY (id_direccion) REFERENCES direcciones_entrega(id_direccion) ON DELETE SET NULL,
-    FOREIGN KEY (id_usuario_ultimo_cambio) REFERENCES usuarios(id_usuario) ON DELETE RESTRICT,
+    FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    FOREIGN KEY (id_direccion) REFERENCES direcciones_entrega(id_direccion)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+    FOREIGN KEY (id_usuario_ultimo_cambio) REFERENCES usuarios(id_usuario)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
     CONSTRAINT chk_pedidos_direccion CHECK (CHAR_LENGTH(TRIM(direccion_entrega_texto)) >= 10),
     CONSTRAINT chk_pedidos_telefono CHECK (telefono_contacto REGEXP '^[0-9]{10}$'),
     CONSTRAINT chk_pedidos_montos CHECK (
@@ -172,7 +176,7 @@ CREATE TABLE pedidos (
     INDEX idx_pedidos_pago_fecha (metodo_pago, fecha_creacion),
     INDEX idx_pedidos_usuario_fecha (id_usuario, fecha_creacion),
     CONSTRAINT uq_pedidos_usuario_idempotencia UNIQUE (id_usuario, clave_idempotencia)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE detalle_pedidos (
     id_detalle INT AUTO_INCREMENT PRIMARY KEY,
@@ -182,13 +186,17 @@ CREATE TABLE detalle_pedidos (
     cantidad INT NOT NULL,
     precio_unitario_historico DECIMAL(10, 2) NOT NULL,
     notas_cocina VARCHAR(150) NULL,
-    FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido) ON DELETE CASCADE,
-    FOREIGN KEY (id_platillo) REFERENCES platillos(id_platillo) ON DELETE RESTRICT,
+    FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    FOREIGN KEY (id_platillo) REFERENCES platillos(id_platillo)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
     CONSTRAINT chk_detalle_cantidad CHECK (cantidad BETWEEN 1 AND 20),
     CONSTRAINT chk_detalle_precio CHECK (precio_unitario_historico > 0),
     INDEX idx_detalle_pedido (id_pedido),
     INDEX idx_detalle_platillo (id_platillo)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE detalle_pedido_extras (
     id_detalle_extra INT AUTO_INCREMENT PRIMARY KEY,
@@ -197,11 +205,15 @@ CREATE TABLE detalle_pedido_extras (
     nombre_extra_historico VARCHAR(60) NOT NULL,
     precio_adicional_historico DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
     CONSTRAINT uq_detalle_extra UNIQUE (id_detalle, id_extra),
-    FOREIGN KEY (id_detalle) REFERENCES detalle_pedidos(id_detalle) ON DELETE CASCADE,
-    FOREIGN KEY (id_extra) REFERENCES extras_platillo(id_extra) ON DELETE RESTRICT,
+    FOREIGN KEY (id_detalle) REFERENCES detalle_pedidos(id_detalle)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    FOREIGN KEY (id_extra) REFERENCES extras_platillo(id_extra)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
     CONSTRAINT chk_detalle_extra_precio CHECK (precio_adicional_historico >= 0),
     INDEX idx_detalle_extras_detalle (id_detalle)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE historial_estados_pedido (
     id_historial INT AUTO_INCREMENT PRIMARY KEY,
@@ -211,16 +223,21 @@ CREATE TABLE historial_estados_pedido (
     estado_nuevo ENUM('pendiente', 'preparando', 'en_camino', 'entregado', 'cancelado') NOT NULL,
     observacion VARCHAR(200) NULL,
     fecha_cambio DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido) ON DELETE CASCADE,
-    FOREIGN KEY (id_usuario_responsable) REFERENCES usuarios(id_usuario) ON DELETE RESTRICT,
+    FOREIGN KEY (id_pedido) REFERENCES pedidos(id_pedido)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    FOREIGN KEY (id_usuario_responsable) REFERENCES usuarios(id_usuario)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
     INDEX idx_historial_pedido_fecha (id_pedido, fecha_cambio)
-);
+) ENGINE=InnoDB;
 
 -- ============================================================================
--- 5. TRIGGERS DE INTEGRIDAD, BITÁCORA Y TRAZABILIDAD
+-- TRIGGERS DE INTEGRIDAD, BITÁCORA Y TRAZABILIDAD
 -- ============================================================================
 DELIMITER //
 
+DROP TRIGGER IF EXISTS trg_usuarios_before_update//
 CREATE TRIGGER trg_usuarios_before_update
 BEFORE UPDATE ON usuarios
 FOR EACH ROW
@@ -238,6 +255,7 @@ BEGIN
     END IF;
 END//
 
+DROP TRIGGER IF EXISTS trg_usuarios_after_insert//
 CREATE TRIGGER trg_usuarios_after_insert
 AFTER INSERT ON usuarios
 FOR EACH ROW
@@ -251,6 +269,7 @@ BEGIN
     );
 END//
 
+DROP TRIGGER IF EXISTS trg_usuarios_after_update//
 CREATE TRIGGER trg_usuarios_after_update
 AFTER UPDATE ON usuarios
 FOR EACH ROW
@@ -280,6 +299,7 @@ BEGIN
     END IF;
 END//
 
+DROP TRIGGER IF EXISTS trg_pedidos_before_insert//
 CREATE TRIGGER trg_pedidos_before_insert
 BEFORE INSERT ON pedidos
 FOR EACH ROW
@@ -338,6 +358,7 @@ BEGIN
     SET NEW.id_usuario_ultimo_cambio = NEW.id_usuario;
 END//
 
+DROP TRIGGER IF EXISTS trg_pedidos_after_insert//
 CREATE TRIGGER trg_pedidos_after_insert
 AFTER INSERT ON pedidos
 FOR EACH ROW
@@ -349,6 +370,7 @@ BEGIN
     );
 END//
 
+DROP TRIGGER IF EXISTS trg_detalle_pedidos_before_insert//
 CREATE TRIGGER trg_detalle_pedidos_before_insert
 BEFORE INSERT ON detalle_pedidos
 FOR EACH ROW
@@ -364,6 +386,7 @@ BEGIN
     END IF;
 END//
 
+DROP TRIGGER IF EXISTS trg_detalle_extras_before_insert//
 CREATE TRIGGER trg_detalle_extras_before_insert
 BEFORE INSERT ON detalle_pedido_extras
 FOR EACH ROW
@@ -388,6 +411,7 @@ BEGIN
     END IF;
 END//
 
+DROP TRIGGER IF EXISTS trg_pedidos_before_update//
 CREATE TRIGGER trg_pedidos_before_update
 BEFORE UPDATE ON pedidos
 FOR EACH ROW
@@ -447,6 +471,7 @@ BEGIN
     END IF;
 END//
 
+DROP TRIGGER IF EXISTS trg_pedidos_after_update//
 CREATE TRIGGER trg_pedidos_after_update
 AFTER UPDATE ON pedidos
 FOR EACH ROW
@@ -465,8 +490,9 @@ BEGIN
 END//
 
 -- ============================================================================
--- 6. PROCEDIMIENTOS ALMACENADOS (MÓDULO DERECK: USUARIOS, DIRECCIÓN, REPETIR)
+-- PROCEDIMIENTOS ALMACENADOS Y TRANSACCIONES ACID
 -- ============================================================================
+DROP PROCEDURE IF EXISTS sp_registrar_cliente//
 CREATE PROCEDURE sp_registrar_cliente(
     IN p_nombre VARCHAR(120),
     IN p_correo VARCHAR(120),
@@ -474,6 +500,7 @@ CREATE PROCEDURE sp_registrar_cliente(
     IN p_password_hash VARCHAR(255),
     IN p_direccion VARCHAR(255),
     IN p_referencias VARCHAR(150),
+    IN p_clave_cifrado VARCHAR(64),
     OUT p_id_usuario INT
 )
 BEGIN
@@ -491,12 +518,23 @@ BEGIN
         SET p_id_usuario = LAST_INSERT_ID();
 
         IF p_direccion IS NOT NULL AND CHAR_LENGTH(TRIM(p_direccion)) >= 10 THEN
+            IF p_clave_cifrado IS NULL OR CHAR_LENGTH(p_clave_cifrado) < 8 THEN
+                SIGNAL SQLSTATE '45000'
+                    SET MESSAGE_TEXT = 'Se requiere una clave de cifrado AES válida para guardar la dirección.';
+            END IF;
+
             INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto)
-            VALUES (p_id_usuario, TRIM(p_direccion), NULLIF(TRIM(p_referencias), ''), p_telefono);
+            VALUES (
+                p_id_usuario,
+                AES_ENCRYPT(TRIM(p_direccion), p_clave_cifrado),
+                IF(NULLIF(TRIM(p_referencias), '') IS NOT NULL, AES_ENCRYPT(TRIM(p_referencias), p_clave_cifrado), NULL),
+                p_telefono
+            );
         END IF;
     COMMIT;
 END//
 
+DROP PROCEDURE IF EXISTS sp_cambiar_estado_usuario//
 CREATE PROCEDURE sp_cambiar_estado_usuario(
     IN p_id_admin INT,
     IN p_id_usuario_objetivo INT,
@@ -525,15 +563,32 @@ BEGIN
     WHERE id_usuario = p_id_usuario_objetivo;
 END//
 
+DROP PROCEDURE IF EXISTS sp_guardar_direccion_usuario//
 CREATE PROCEDURE sp_guardar_direccion_usuario(
     IN p_id_usuario INT,
     IN p_direccion VARCHAR(255),
     IN p_referencias VARCHAR(150),
-    IN p_telefono CHAR(10)
+    IN p_telefono CHAR(10),
+    IN p_clave_cifrado VARCHAR(64)
 )
 BEGIN
+    IF p_direccion IS NULL OR CHAR_LENGTH(TRIM(p_direccion)) < 10 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'La dirección debe contener al menos 10 caracteres.';
+    END IF;
+
+    IF p_clave_cifrado IS NULL OR CHAR_LENGTH(p_clave_cifrado) < 8 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Se requiere una clave de cifrado AES válida.';
+    END IF;
+
     INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto)
-    VALUES (p_id_usuario, TRIM(p_direccion), NULLIF(TRIM(p_referencias), ''), p_telefono)
+    VALUES (
+        p_id_usuario,
+        AES_ENCRYPT(TRIM(p_direccion), p_clave_cifrado),
+        IF(NULLIF(TRIM(p_referencias), '') IS NOT NULL, AES_ENCRYPT(TRIM(p_referencias), p_clave_cifrado), NULL),
+        p_telefono
+    )
     ON DUPLICATE KEY UPDATE
         direccion_completa = VALUES(direccion_completa),
         referencias = VALUES(referencias),
@@ -541,6 +596,24 @@ BEGIN
         fecha_actualizacion = NOW();
 END//
 
+DROP PROCEDURE IF EXISTS sp_obtener_direccion_usuario//
+CREATE PROCEDURE sp_obtener_direccion_usuario(
+    IN p_id_usuario INT,
+    IN p_clave_cifrado VARCHAR(64)
+)
+BEGIN
+    SELECT
+        id_direccion,
+        id_usuario,
+        CONVERT(AES_DECRYPT(direccion_completa, p_clave_cifrado) USING utf8mb4) AS direccion_completa,
+        CONVERT(AES_DECRYPT(referencias, p_clave_cifrado) USING utf8mb4) AS referencias,
+        telefono_contacto,
+        fecha_actualizacion
+    FROM direcciones_entrega
+    WHERE id_usuario = p_id_usuario;
+END//
+
+DROP PROCEDURE IF EXISTS sp_obtener_datos_repetir_pedido//
 CREATE PROCEDURE sp_obtener_datos_repetir_pedido(
     IN p_id_usuario INT,
     IN p_id_pedido INT
@@ -585,9 +658,10 @@ END//
 DELIMITER ;
 
 -- ============================================================================
--- 7. VISTAS SQL (OPERACIÓN, ANALÍTICA, USUARIOS Y HORARIO EN VIVO)
+-- 7. VISTAS SQL 
 -- ============================================================================
-CREATE OR REPLACE VIEW vw_usuarios_admin AS
+-- Oculta password_hash de la tabla usuarios
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW vw_usuarios_admin AS
 SELECT
     u.id_usuario,
     u.nombre_completo,
@@ -606,7 +680,7 @@ GROUP BY
     u.id_usuario, u.nombre_completo, u.correo, u.telefono,
     u.rol, u.estado, u.ultimo_acceso, u.fecha_registro, d.id_direccion;
 
-CREATE OR REPLACE VIEW vw_estado_tienda_hoy AS
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW vw_estado_tienda_hoy AS
 SELECT
     h.id_horario,
     h.dia_semana,
@@ -623,7 +697,7 @@ WHERE h.dia_semana = ELT(
     'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'
 );
 
-CREATE OR REPLACE VIEW vw_pedidos_monitoreo AS
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW vw_pedidos_monitoreo AS
 SELECT
     p.id_pedido,
     p.folio,
@@ -652,7 +726,8 @@ FROM pedidos p
 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
 CROSS JOIN configuracion_sistema c;
 
-CREATE OR REPLACE VIEW vw_ventas_entregadas AS
+-- Solo expone pedidos entregados
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW vw_ventas_entregadas AS
 SELECT
     p.id_pedido,
     p.folio,
@@ -667,7 +742,7 @@ FROM pedidos p
 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
 WHERE p.estado = 'entregado';
 
-CREATE OR REPLACE VIEW vw_ingresos_por_platillo AS
+CREATE OR REPLACE SQL SECURITY INVOKER VIEW vw_ingresos_por_platillo AS
 SELECT
     p.id_pedido,
     p.fecha_creacion,
@@ -700,6 +775,7 @@ VALUES (1, 0);
 -- Contraseña de prueba para todas las cuentas semilla activas: Admin1234!
 -- Hash generado con PHP password_hash('Admin1234!', PASSWORD_BCRYPT)
 SET @hash_demo = '$2y$10$bgSsoaENOkyUgjLbJXPuAOQV8PSvn6m7639xlY7T/Gj7BGGaPZxIi';
+SET @clave_aes_demo = 'CJR_AES_2026_ClaveSecreta!';
 
 INSERT INTO usuarios (id_usuario, nombre_completo, correo, telefono, password_hash, rol, estado, ultimo_acceso) VALUES
     (1, 'Ana Martínez', 'admin@carlosjr.com', '6121000001', @hash_demo, 'administrador', 'activo', NOW()),
@@ -707,10 +783,13 @@ INSERT INTO usuarios (id_usuario, nombre_completo, correo, telefono, password_ha
     (3, 'Lucía Fernández', 'reparto@carlosjr.com', '6121000003', @hash_demo, 'repartidor', 'activo', NOW()),
     (4, 'Dereck Cliente Demo', 'cliente@carlosjr.com', '6121000004', @hash_demo, 'cliente', 'activo', NOW());
 
-SELECT * FROM usuarios;
-
 INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto) VALUES
-    (4, 'Blvd. Forjadores 1240, Col. Bellavista, La Paz, BCS', 'Casa color crema con portón negro frente al parque', '6121000004');
+    (
+        4,
+        AES_ENCRYPT('Blvd. Forjadores 1240, Col. Bellavista, La Paz, BCS', @clave_aes_demo),
+        AES_ENCRYPT('Casa color crema con portón negro frente al parque', @clave_aes_demo),
+        '6121000004'
+    );
 
 INSERT INTO categorias (nombre, orden_visualizacion) VALUES
     ('Hamburguesas', 1),
@@ -744,11 +823,41 @@ INSERT INTO horarios_atencion (dia_semana, hora_apertura, hora_cierre, activo) V
     ('domingo',   '12:00:00', '21:00:00', TRUE);
 
 -- ============================================================================
--- 9. CONTROL DE ACCESO: USUARIO DE MÍNIMO PRIVILEGIO PARA LA APP WEB
+-- 9. CONTROL DE ACCESO (MATRIZ DE AUTORIZACIÓN / MÍNIMO PRIVILEGIO)
+--    Ejecutar este script con usuario administrador (DDL).
+--    La aplicación web se conecta exclusivamente con 'carlosjr_app'@'localhost'
+--    sin permisos DDL (CREATE, ALTER, DROP, INDEX, GRANT, SUPER).
 -- ============================================================================
 DROP USER IF EXISTS 'carlosjr_app'@'localhost';
 CREATE USER 'carlosjr_app'@'localhost' IDENTIFIED BY 'CJR_App_2026#Secure';
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON carlos_jr.* TO 'carlosjr_app'@'localhost';
-GRANT EXECUTE ON carlos_jr.* TO 'carlosjr_app'@'localhost';
+-- Permisos granulares por tabla (Principio del mínimo privilegio)
+GRANT SELECT, INSERT, UPDATE         ON carlos_jr.usuarios                 TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON carlos_jr.direcciones_entrega      TO 'carlosjr_app'@'localhost';
+GRANT SELECT                         ON carlos_jr.bitacora_usuarios        TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlos_jr.categorias               TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlos_jr.platillos                TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlos_jr.extras_platillo          TO 'carlosjr_app'@'localhost';
+GRANT SELECT, UPDATE                 ON carlos_jr.configuracion_sistema    TO 'carlosjr_app'@'localhost';
+GRANT SELECT, UPDATE                 ON carlos_jr.secuencia_folios         TO 'carlosjr_app'@'localhost';
+GRANT SELECT, UPDATE                 ON carlos_jr.horarios_atencion        TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlos_jr.pedidos                  TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT                 ON carlos_jr.detalle_pedidos          TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT                 ON carlos_jr.detalle_pedido_extras    TO 'carlosjr_app'@'localhost';
+GRANT SELECT                         ON carlos_jr.historial_estados_pedido TO 'carlosjr_app'@'localhost';
+
+-- Permisos de lectura sobre vistas
+GRANT SELECT ON carlos_jr.vw_usuarios_admin        TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlos_jr.vw_estado_tienda_hoy     TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlos_jr.vw_pedidos_monitoreo     TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlos_jr.vw_ventas_entregadas     TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlos_jr.vw_ingresos_por_platillo TO 'carlosjr_app'@'localhost';
+
+-- Permisos de ejecución sobre procedimientos almacenados
+GRANT EXECUTE ON PROCEDURE carlos_jr.sp_registrar_cliente            TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlos_jr.sp_cambiar_estado_usuario       TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlos_jr.sp_guardar_direccion_usuario    TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlos_jr.sp_obtener_direccion_usuario    TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlos_jr.sp_obtener_datos_repetir_pedido TO 'carlosjr_app'@'localhost';
+
 FLUSH PRIVILEGES;

@@ -8,14 +8,15 @@ class UsuarioModel {
 
     public function registrarCliente(array $data): array {
         $hash = password_hash($data['password'], PASSWORD_BCRYPT);
-        $stmt = $this->pdo->prepare('CALL sp_registrar_cliente(?, ?, ?, ?, ?, ?, @nuevo_id)');
+        $stmt = $this->pdo->prepare('CALL sp_registrar_cliente(?, ?, ?, ?, ?, ?, ?, @nuevo_id)');
         $stmt->execute([
             $data['nombre_completo'],
             $data['correo'],
             $data['telefono'],
             $hash,
             $data['direccion'] ?? null,
-            $data['referencias'] ?? null
+            $data['referencias'] ?? null,
+            getAesKey()
         ]);
         $stmt->closeCursor();
 
@@ -57,12 +58,10 @@ class UsuarioModel {
     public function obtenerPerfilCompleto(int $idUsuario): array {
         $usuario = $this->obtenerPorId($idUsuario);
 
-        $stmtDir = $this->pdo->prepare(
-            'SELECT id_direccion, direccion_completa, referencias, telefono_contacto, fecha_actualizacion
-             FROM direcciones_entrega WHERE id_usuario = ?'
-        );
-        $stmtDir->execute([$idUsuario]);
+        $stmtDir = $this->pdo->prepare('CALL sp_obtener_direccion_usuario(?, ?)');
+        $stmtDir->execute([$idUsuario, getAesKey()]);
         $direccion = $stmtDir->fetch() ?: null;
+        $stmtDir->closeCursor();
 
         $stmtPed = $this->pdo->prepare(
             'SELECT id_pedido, folio, direccion_entrega_texto, metodo_pago, subtotal, costo_envio, total, estado, fecha_creacion
@@ -107,16 +106,16 @@ class UsuarioModel {
     }
 
     public function guardarDireccionUnica(int $idUsuario, string $direccion, ?string $referencias, string $telefono): array {
-        $stmt = $this->pdo->prepare('CALL sp_guardar_direccion_usuario(?, ?, ?, ?)');
-        $stmt->execute([$idUsuario, $direccion, $referencias, $telefono]);
+        $claveAes = getAesKey();
+        $stmt = $this->pdo->prepare('CALL sp_guardar_direccion_usuario(?, ?, ?, ?, ?)');
+        $stmt->execute([$idUsuario, $direccion, $referencias, $telefono, $claveAes]);
         $stmt->closeCursor();
 
-        $stmtDir = $this->pdo->prepare(
-            'SELECT id_direccion, direccion_completa, referencias, telefono_contacto, fecha_actualizacion
-             FROM direcciones_entrega WHERE id_usuario = ?'
-        );
-        $stmtDir->execute([$idUsuario]);
-        return $stmtDir->fetch();
+        $stmtDir = $this->pdo->prepare('CALL sp_obtener_direccion_usuario(?, ?)');
+        $stmtDir->execute([$idUsuario, $claveAes]);
+        $fila = $stmtDir->fetch();
+        $stmtDir->closeCursor();
+        return $fila ?: [];
     }
 
     public function prepararRepetirPedido(int $idUsuario, int $idPedido): array {

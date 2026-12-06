@@ -1,15 +1,67 @@
 import { apiFetch } from './auth.js';
 
+const DIAS_SEMANA = [
+  'domingo',
+  'lunes',
+  'martes',
+  'miercoles',
+  'jueves',
+  'viernes',
+  'sabado',
+];
+
 let estadoTiendaCache = null;
 let temporizadorBannerHorario = null;
 
-export async function obtenerEstadoTienda(forzar = false) {
-  if (estadoTiendaCache && !forzar) {
-    return estadoTiendaCache;
+function horaAMinutos(hhmm) {
+  const [horas = 0, minutos = 0] = String(hhmm || '00:00').split(':').map(Number);
+  return horas * 60 + minutos;
+}
+
+function calcularEstadoLocal(res) {
+  const ahora = new Date();
+  const diaLocal = DIAS_SEMANA[ahora.getDay()];
+  const horarios = Array.isArray(res?.horarios) ? res.horarios : [];
+  const horarioHoy = horarios.find((h) => h.dia_semana === diaLocal);
+
+  if (!horarioHoy) {
+    return res?.estado_hoy ?? null;
   }
-  const res = await apiFetch('horarios.php');
-  estadoTiendaCache = res;
-  return res;
+
+  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  const minutosApertura = horaAMinutos(horarioHoy.hora_apertura);
+  const minutosCierre = horaAMinutos(horarioHoy.hora_cierre);
+  const activo = Boolean(Number(horarioHoy.activo));
+  const abiertoAhora =
+    activo && minutosAhora >= minutosApertura && minutosAhora <= minutosCierre;
+
+  return {
+    ...(res.estado_hoy || {}),
+    abierto_ahora: abiertoAhora,
+    dia_semana: diaLocal,
+    hora_apertura: String(horarioHoy.hora_apertura).slice(0, 5),
+    hora_cierre: String(horarioHoy.hora_cierre).slice(0, 5),
+    tiempo_estimado_minutos: Number(
+      res?.estado_hoy?.tiempo_estimado_minutos ??
+        res?.configuracion?.tiempo_estimado_minutos ??
+        67
+    ),
+    costo_envio_fijo: Number(
+      res?.estado_hoy?.costo_envio_fijo ??
+        res?.configuracion?.costo_envio_fijo ??
+        35
+    ),
+  };
+}
+
+export async function obtenerEstadoTienda(forzar = false) {
+  if (!estadoTiendaCache || forzar) {
+    estadoTiendaCache = await apiFetch('horarios.php');
+  }
+  return {
+    ...estadoTiendaCache,
+    estado_hoy: calcularEstadoLocal(estadoTiendaCache),
+  };
 }
 
 export async function iniciarBannerHorario(selectorContenedor = '#banner-horario-tienda') {
