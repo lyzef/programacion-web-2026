@@ -151,7 +151,7 @@ class PedidoModel
                     referencias_entrega, telefono_contacto, notas_entrega,
                     metodo_pago, subtotal, costo_envio, total,
                     estado, fecha_entrega_estimada
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente', NOW())"
+                ) VALUES (?, ?, ?, ?, ?, AES_ENCRYPT(?, ?), ?, ?, ?, ?, ?, 'pendiente', NOW())"
             );
             $stmtPedido->execute([
                 $idUsuario,
@@ -160,6 +160,7 @@ class PedidoModel
                 $datos['direccion_entrega_texto'],
                 $datos['referencias_entrega'],
                 $datos['telefono_contacto'],
+                getAesKey(),
                 $datos['notas_entrega'],
                 $datos['metodo_pago'],
                 $subtotal,
@@ -255,11 +256,18 @@ class PedidoModel
 
     public function obtenerPedidoDetalle(int $idPedido, int $idUsuario, string $rol): ?array
     {
-        $sql = 'SELECT p.*, u.nombre_completo AS nombre_cliente, u.correo AS correo_cliente
+        $sql = 'SELECT p.*,
+                       CONVERT(AES_DECRYPT(p.telefono_contacto, :clave_telefono) USING utf8mb4) AS telefono_contacto_descifrado,
+                       u.nombre_completo AS nombre_cliente,
+                       CONVERT(AES_DECRYPT(u.correo, :clave_correo) USING utf8mb4) AS correo_cliente
                 FROM pedidos p
                 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
                 WHERE p.id_pedido = :id_pedido';
-        $params = [':id_pedido' => $idPedido];
+        $params = [
+            ':clave_telefono' => getAesKey(),
+            ':clave_correo' => getAesKey(),
+            ':id_pedido' => $idPedido,
+        ];
 
         if ($rol !== 'administrador') {
             $sql .= ' AND p.id_usuario = :id_usuario';
@@ -275,11 +283,18 @@ class PedidoModel
 
     public function obtenerPedidoPorFolio(string $folio, int $idUsuario, string $rol): ?array
     {
-        $sql = 'SELECT p.*, u.nombre_completo AS nombre_cliente, u.correo AS correo_cliente
+        $sql = 'SELECT p.*,
+                       CONVERT(AES_DECRYPT(p.telefono_contacto, :clave_telefono) USING utf8mb4) AS telefono_contacto_descifrado,
+                       u.nombre_completo AS nombre_cliente,
+                       CONVERT(AES_DECRYPT(u.correo, :clave_correo) USING utf8mb4) AS correo_cliente
                 FROM pedidos p
                 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
                 WHERE p.folio = :folio';
-        $params = [':folio' => trim($folio)];
+        $params = [
+            ':clave_telefono' => getAesKey(),
+            ':clave_correo' => getAesKey(),
+            ':folio' => trim($folio),
+        ];
 
         if ($rol !== 'administrador') {
             $sql .= ' AND p.id_usuario = :id_usuario';
@@ -297,7 +312,8 @@ class PedidoModel
     {
         $stmt = $this->pdo->prepare(
             'SELECT id_pedido, folio, direccion_entrega_texto, referencias_entrega,
-                    telefono_contacto, notas_entrega, metodo_pago, subtotal,
+                    CONVERT(AES_DECRYPT(telefono_contacto, ?) USING utf8mb4) AS telefono_contacto,
+                    notas_entrega, metodo_pago, subtotal,
                     costo_envio, total, estado, motivo_cancelacion,
                     fecha_creacion, fecha_entrega_estimada
              FROM pedidos
@@ -305,7 +321,7 @@ class PedidoModel
              ORDER BY fecha_creacion DESC
              LIMIT 30'
         );
-        $stmt->execute([$idUsuario]);
+        $stmt->execute([getAesKey(), $idUsuario]);
 
         return array_map(static function (array $fila): array {
             return [
@@ -456,7 +472,7 @@ class PedidoModel
             'id_direccion' => $cabecera['id_direccion'] !== null ? (int) $cabecera['id_direccion'] : null,
             'direccion_entrega_texto' => $cabecera['direccion_entrega_texto'],
             'referencias_entrega' => $cabecera['referencias_entrega'],
-            'telefono_contacto' => $cabecera['telefono_contacto'],
+            'telefono_contacto' => $cabecera['telefono_contacto_descifrado'],
             'notas_entrega' => $cabecera['notas_entrega'],
             'metodo_pago' => $cabecera['metodo_pago'],
             'subtotal' => (float) $cabecera['subtotal'],

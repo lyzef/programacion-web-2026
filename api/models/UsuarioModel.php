@@ -25,11 +25,15 @@ class UsuarioModel {
     }
 
     public function autenticar(string $correo, string $password): ?array {
+        $claveAes = getAesKey();
         $stmt = $this->pdo->prepare(
-            'SELECT id_usuario, nombre_completo, correo, telefono, password_hash, rol, estado
-             FROM usuarios WHERE correo = ?'
+            'SELECT id_usuario, nombre_completo,
+                    CONVERT(AES_DECRYPT(correo, ?) USING utf8mb4) AS correo,
+                    CONVERT(AES_DECRYPT(telefono, ?) USING utf8mb4) AS telefono,
+                    password_hash, rol, estado
+             FROM usuarios WHERE correo = AES_ENCRYPT(?, ?)'
         );
-        $stmt->execute([strtolower(trim($correo))]);
+        $stmt->execute([$claveAes, $claveAes, strtolower(trim($correo)), $claveAes]);
         $user = $stmt->fetch();
 
         if (!$user || $user['estado'] !== 'activo' || !$user['password_hash']) {
@@ -48,10 +52,14 @@ class UsuarioModel {
 
     public function obtenerPorId(int $idUsuario): ?array {
         $stmt = $this->pdo->prepare(
-            'SELECT id_usuario, nombre_completo, correo, telefono, rol, estado, ultimo_acceso, fecha_registro
+            'SELECT id_usuario, nombre_completo,
+                    CONVERT(AES_DECRYPT(correo, ?) USING utf8mb4) AS correo,
+                    CONVERT(AES_DECRYPT(telefono, ?) USING utf8mb4) AS telefono,
+                    rol, estado, ultimo_acceso, fecha_registro
              FROM usuarios WHERE id_usuario = ?'
         );
-        $stmt->execute([$idUsuario]);
+        $claveAes = getAesKey();
+        $stmt->execute([$claveAes, $claveAes, $idUsuario]);
         return $stmt->fetch() ?: null;
     }
 
@@ -86,14 +94,14 @@ class UsuarioModel {
             if ($nuevaPassword !== null && $nuevaPassword !== '') {
                 $hash = password_hash($nuevaPassword, PASSWORD_BCRYPT);
                 $stmt = $this->pdo->prepare(
-                    'UPDATE usuarios SET nombre_completo = ?, telefono = ?, password_hash = ? WHERE id_usuario = ?'
+                    'UPDATE usuarios SET nombre_completo = ?, telefono = AES_ENCRYPT(?, ?), password_hash = ? WHERE id_usuario = ?'
                 );
-                $stmt->execute([trim($nombre), trim($telefono), $hash, $idUsuario]);
+                $stmt->execute([trim($nombre), trim($telefono), getAesKey(), $hash, $idUsuario]);
             } else {
                 $stmt = $this->pdo->prepare(
-                    'UPDATE usuarios SET nombre_completo = ?, telefono = ? WHERE id_usuario = ?'
+                    'UPDATE usuarios SET nombre_completo = ?, telefono = AES_ENCRYPT(?, ?) WHERE id_usuario = ?'
                 );
-                $stmt->execute([trim($nombre), trim($telefono), $idUsuario]);
+                $stmt->execute([trim($nombre), trim($telefono), getAesKey(), $idUsuario]);
             }
             $this->pdo->commit();
             return $this->obtenerPorId($idUsuario);
@@ -180,9 +188,10 @@ class UsuarioModel {
             $where[] = "rol <> 'cliente'";
         }
         if ($busqueda !== '') {
-            $where[] = '(nombre_completo LIKE ? OR correo LIKE ?)';
+            $where[] = '(nombre_completo LIKE ? OR CONVERT(AES_DECRYPT(correo, ?) USING utf8mb4) LIKE ?)';
             $like = '%' . $busqueda . '%';
             $params[] = $like;
+            $params[] = getAesKey();
             $params[] = $like;
         }
         if ($rol !== '' && $rol !== 'todos') {
@@ -195,8 +204,15 @@ class UsuarioModel {
         }
 
         $sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-        $stmt = $this->pdo->prepare("SELECT * FROM vw_usuarios_admin $sqlWhere ORDER BY fecha_registro DESC");
-        $stmt->execute($params);
+        $claveAes = getAesKey();
+        $stmt = $this->pdo->prepare(
+            "SELECT id_usuario, nombre_completo,
+                    CONVERT(AES_DECRYPT(correo, ?) USING utf8mb4) AS correo,
+                    CONVERT(AES_DECRYPT(telefono, ?) USING utf8mb4) AS telefono,
+                    rol, estado, ultimo_acceso, fecha_registro, tiene_direccion, total_pedidos
+             FROM vw_usuarios_admin $sqlWhere ORDER BY fecha_registro DESC"
+        );
+        $stmt->execute(array_merge([$claveAes, $claveAes], $params));
         $lista = $stmt->fetchAll();
 
         $kpiSql = $soloPersonal
@@ -212,15 +228,18 @@ class UsuarioModel {
                FROM usuarios";
         $kpis = $this->pdo->query($kpiSql)->fetch();
 
-        $bitacora = $this->pdo->query(
+        $stmtBitacora = $this->pdo->prepare(
             'SELECT b.id_bitacora, b.accion, b.detalle, b.fecha_evento,
-                    ua.nombre_completo AS afectado_nombre, ua.correo AS afectado_correo,
+                    ua.nombre_completo AS afectado_nombre,
+                    CONVERT(AES_DECRYPT(ua.correo, ?) USING utf8mb4) AS afectado_correo,
                     ac.nombre_completo AS actor_nombre
              FROM bitacora_usuarios b
              INNER JOIN usuarios ua ON ua.id_usuario = b.id_usuario_afectado
              LEFT JOIN usuarios ac ON ac.id_usuario = b.id_usuario_actor
              ORDER BY b.fecha_evento DESC LIMIT 50'
-        )->fetchAll();
+        );
+        $stmtBitacora->execute([$claveAes]);
+        $bitacora = $stmtBitacora->fetchAll();
 
         return [
             'usuarios' => $lista,
@@ -250,12 +269,14 @@ class UsuarioModel {
             $stmt = $this->pdo->prepare(
                 "INSERT INTO usuarios (
                     nombre_completo, correo, telefono, password_hash, rol, estado
-                ) VALUES (?, ?, ?, ?, ?, 'activo')"
+                ) VALUES (?, AES_ENCRYPT(?, ?), AES_ENCRYPT(?, ?), ?, ?, 'activo')"
             );
             $stmt->execute([
                 trim($nombre),
                 strtolower(trim($correo)),
+                getAesKey(),
                 $telefono,
+                getAesKey(),
                 $passwordHash,
                 $rol,
             ]);

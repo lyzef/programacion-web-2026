@@ -125,14 +125,21 @@ class SupervisionModel
         $stmt = $this->pdo->prepare(
             'SELECT p.id_pedido, p.folio, p.estado, p.motivo_cancelacion, p.metodo_pago,
                     p.subtotal, p.costo_envio, p.total, p.direccion_entrega_texto,
-                    p.referencias_entrega, p.telefono_contacto, p.notas_entrega,
+                    p.referencias_entrega,
+                    CONVERT(AES_DECRYPT(p.telefono_contacto, :aes_key_phone) USING utf8mb4) AS telefono_contacto,
+                    p.notas_entrega,
                     p.fecha_creacion, p.fecha_actualizacion, p.fecha_entrega_estimada,
-                    u.nombre_completo AS nombre_cliente, u.correo AS correo_cliente
+                    u.nombre_completo AS nombre_cliente,
+                    CONVERT(AES_DECRYPT(u.correo, :aes_key_email) USING utf8mb4) AS correo_cliente
              FROM pedidos p
              INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
              WHERE p.id_pedido = :id'
         );
-        $stmt->execute([':id' => $idPedido]);
+        $stmt->execute([
+            ':aes_key_phone' => getAesKey(),
+            ':aes_key_email' => getAesKey(),
+            ':id' => $idPedido,
+        ]);
         $fila = $stmt->fetch();
         if (!$fila) {
             return null;

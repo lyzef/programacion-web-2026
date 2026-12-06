@@ -35,14 +35,15 @@ class RepartidorModel
     public function listarPedidos(string $estado, array $usuario): array
     {
         $sql = 'SELECT p.id_pedido, p.folio, u.nombre_completo AS nombre_cliente,
-                       p.direccion_entrega_texto, p.referencias_entrega, p.telefono_contacto,
+                       p.direccion_entrega_texto, p.referencias_entrega,
+                       CONVERT(AES_DECRYPT(p.telefono_contacto, :aes_key) USING utf8mb4) AS telefono_contacto,
                        p.notas_entrega, p.metodo_pago, p.subtotal, p.costo_envio, p.total,
                        p.estado, p.fecha_creacion, p.fecha_entrega_estimada, p.fecha_actualizacion,
                        NOW() AS ahora
                 FROM pedidos p
                 INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
                 WHERE p.estado = :estado';
-        $parametros = [':estado' => $estado];
+        $parametros = [':aes_key' => getAesKey(), ':estado' => $estado];
 
         if ($estado === 'entregado') {
             $sql .= ' AND DATE(p.fecha_actualizacion) = CURDATE()';

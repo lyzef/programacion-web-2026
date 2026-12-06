@@ -1,21 +1,21 @@
-DROP DATABASE IF EXISTS carlos_jr;
-CREATE DATABASE carlos_jr
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-USE carlos_jr;
+DROP DATABASE IF EXISTS carlosjr_db;
+CREATE DATABASE carlosjr_db
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+USE carlosjr_db;
 
 CREATE TABLE usuarios (
     id_usuario INT AUTO_INCREMENT PRIMARY KEY,
     nombre_completo VARCHAR(120) NOT NULL,
-    correo VARCHAR(120) NOT NULL UNIQUE,
-    telefono CHAR(10) NULL UNIQUE,
+    correo VARBINARY(256) NOT NULL UNIQUE,
+    telefono VARBINARY(32) NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     rol ENUM('cliente', 'cocinero', 'repartidor', 'administrador') NOT NULL DEFAULT 'cliente',
     estado ENUM('activo', 'suspendido') NOT NULL DEFAULT 'activo',
     ultimo_acceso DATETIME NULL,
     fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_usuarios_nombre CHECK (CHAR_LENGTH(TRIM(nombre_completo)) >= 3),
-    CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR telefono REGEXP '^[0-9]{10}$'),
+    CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR OCTET_LENGTH(telefono) > 0),
     CONSTRAINT chk_usuarios_password_hash CHECK (CHAR_LENGTH(password_hash) >= 60),
     INDEX idx_usuarios_rol_estado (rol, estado)
 ) ENGINE=InnoDB;
@@ -23,17 +23,16 @@ CREATE TABLE usuarios (
 CREATE TABLE direcciones_entrega (
     id_direccion INT AUTO_INCREMENT PRIMARY KEY,
     id_usuario INT NOT NULL,
-    -- Datos personales sensibles almacenados cifrados con AES_ENCRYPT()
     direccion_completa VARBINARY(512) NOT NULL,
     referencias VARBINARY(256) NULL,
-    telefono_contacto CHAR(10) NOT NULL,
+    telefono_contacto VARBINARY(32) NOT NULL,
     fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uq_direccion_usuario UNIQUE (id_usuario),
     FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
         ON DELETE CASCADE
         ON UPDATE CASCADE,
     CONSTRAINT chk_dir_cifrada CHECK (OCTET_LENGTH(direccion_completa) > 0),
-    CONSTRAINT chk_dir_telefono CHECK (telefono_contacto REGEXP '^[0-9]{10}$')
+    CONSTRAINT chk_dir_telefono CHECK (OCTET_LENGTH(telefono_contacto) > 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE bitacora_usuarios (
@@ -136,7 +135,7 @@ CREATE TABLE pedidos (
     id_direccion INT NULL,
     direccion_entrega_texto VARCHAR(255) NOT NULL,
     referencias_entrega VARCHAR(150) NULL,
-    telefono_contacto CHAR(10) NOT NULL,
+    telefono_contacto VARBINARY(32) NOT NULL,
     notas_entrega VARCHAR(150) NULL,
     metodo_pago ENUM('efectivo', 'transferencia') NOT NULL,
     subtotal DECIMAL(10, 2) NOT NULL,
@@ -158,7 +157,7 @@ CREATE TABLE pedidos (
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
     CONSTRAINT chk_pedidos_direccion CHECK (CHAR_LENGTH(TRIM(direccion_entrega_texto)) >= 10),
-    CONSTRAINT chk_pedidos_telefono CHECK (telefono_contacto REGEXP '^[0-9]{10}$'),
+    CONSTRAINT chk_pedidos_telefono CHECK (OCTET_LENGTH(telefono_contacto) > 0),
     CONSTRAINT chk_pedidos_montos CHECK (
         subtotal > 0
         AND costo_envio >= 0
@@ -510,25 +509,32 @@ BEGIN
         RESIGNAL;
     END;
 
+    IF p_clave_cifrado IS NULL OR CHAR_LENGTH(p_clave_cifrado) < 8 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Se requiere una clave de cifrado AES válida para registrar al usuario.';
+    END IF;
+
     START TRANSACTION;
         SET @app_user_id = NULL;
         INSERT INTO usuarios (nombre_completo, correo, telefono, password_hash, rol, estado)
-        VALUES (TRIM(p_nombre), LOWER(TRIM(p_correo)), p_telefono, p_password_hash, 'cliente', 'activo');
+        VALUES (
+            TRIM(p_nombre),
+            AES_ENCRYPT(LOWER(TRIM(p_correo)), p_clave_cifrado),
+            AES_ENCRYPT(p_telefono, p_clave_cifrado),
+            p_password_hash,
+            'cliente',
+            'activo'
+        );
 
         SET p_id_usuario = LAST_INSERT_ID();
 
         IF p_direccion IS NOT NULL AND CHAR_LENGTH(TRIM(p_direccion)) >= 10 THEN
-            IF p_clave_cifrado IS NULL OR CHAR_LENGTH(p_clave_cifrado) < 8 THEN
-                SIGNAL SQLSTATE '45000'
-                    SET MESSAGE_TEXT = 'Se requiere una clave de cifrado AES válida para guardar la dirección.';
-            END IF;
-
             INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto)
             VALUES (
                 p_id_usuario,
                 AES_ENCRYPT(TRIM(p_direccion), p_clave_cifrado),
                 IF(NULLIF(TRIM(p_referencias), '') IS NOT NULL, AES_ENCRYPT(TRIM(p_referencias), p_clave_cifrado), NULL),
-                p_telefono
+                AES_ENCRYPT(p_telefono, p_clave_cifrado)
             );
         END IF;
     COMMIT;
@@ -587,7 +593,7 @@ BEGIN
         p_id_usuario,
         AES_ENCRYPT(TRIM(p_direccion), p_clave_cifrado),
         IF(NULLIF(TRIM(p_referencias), '') IS NOT NULL, AES_ENCRYPT(TRIM(p_referencias), p_clave_cifrado), NULL),
-        p_telefono
+        AES_ENCRYPT(p_telefono, p_clave_cifrado)
     )
     ON DUPLICATE KEY UPDATE
         direccion_completa = VALUES(direccion_completa),
@@ -607,7 +613,7 @@ BEGIN
         id_usuario,
         CONVERT(AES_DECRYPT(direccion_completa, p_clave_cifrado) USING utf8mb4) AS direccion_completa,
         CONVERT(AES_DECRYPT(referencias, p_clave_cifrado) USING utf8mb4) AS referencias,
-        telefono_contacto,
+        CONVERT(AES_DECRYPT(telefono_contacto, p_clave_cifrado) USING utf8mb4) AS telefono_contacto,
         fecha_actualizacion
     FROM direcciones_entrega
     WHERE id_usuario = p_id_usuario;
@@ -778,17 +784,17 @@ SET @hash_demo = '$2y$10$bgSsoaENOkyUgjLbJXPuAOQV8PSvn6m7639xlY7T/Gj7BGGaPZxIi';
 SET @clave_aes_demo = 'CJR_AES_2026_ClaveSecreta!';
 
 INSERT INTO usuarios (id_usuario, nombre_completo, correo, telefono, password_hash, rol, estado, ultimo_acceso) VALUES
-    (1, 'Ana Martínez', 'admin@carlosjr.com', '6121000001', @hash_demo, 'administrador', 'activo', NOW()),
-    (2, 'Carlos Ruiz', 'cocina@carlosjr.com', '6121000002', @hash_demo, 'cocinero', 'activo', NOW()),
-    (3, 'Lucía Fernández', 'reparto@carlosjr.com', '6121000003', @hash_demo, 'repartidor', 'activo', NOW()),
-    (4, 'Dereck Cliente Demo', 'cliente@carlosjr.com', '6121000004', @hash_demo, 'cliente', 'activo', NOW());
+    (1, 'Ana Martínez', AES_ENCRYPT('admin@carlosjr.com', @clave_aes_demo), AES_ENCRYPT('6121000001', @clave_aes_demo), @hash_demo, 'administrador', 'activo', NOW()),
+    (2, 'Carlos Ruiz', AES_ENCRYPT('cocina@carlosjr.com', @clave_aes_demo), AES_ENCRYPT('6121000002', @clave_aes_demo), @hash_demo, 'cocinero', 'activo', NOW()),
+    (3, 'Lucía Fernández', AES_ENCRYPT('reparto@carlosjr.com', @clave_aes_demo), AES_ENCRYPT('6121000003', @clave_aes_demo), @hash_demo, 'repartidor', 'activo', NOW()),
+    (4, 'Dereck Cliente Demo', AES_ENCRYPT('cliente@carlosjr.com', @clave_aes_demo), AES_ENCRYPT('6121000004', @clave_aes_demo), @hash_demo, 'cliente', 'activo', NOW());
 
 INSERT INTO direcciones_entrega (id_usuario, direccion_completa, referencias, telefono_contacto) VALUES
     (
         4,
         AES_ENCRYPT('Blvd. Forjadores 1240, Col. Bellavista, La Paz, BCS', @clave_aes_demo),
         AES_ENCRYPT('Casa color crema con portón negro frente al parque', @clave_aes_demo),
-        '6121000004'
+        AES_ENCRYPT('6121000004', @clave_aes_demo)
     );
 
 INSERT INTO categorias (nombre, orden_visualizacion) VALUES
@@ -823,41 +829,38 @@ INSERT INTO horarios_atencion (dia_semana, hora_apertura, hora_cierre, activo) V
     ('domingo',   '12:00:00', '21:00:00', TRUE);
 
 -- ============================================================================
--- 9. CONTROL DE ACCESO (MATRIZ DE AUTORIZACIÓN / MÍNIMO PRIVILEGIO)
---    Ejecutar este script con usuario administrador (DDL).
---    La aplicación web se conecta exclusivamente con 'carlosjr_app'@'localhost'
---    sin permisos DDL (CREATE, ALTER, DROP, INDEX, GRANT, SUPER).
+-- 9. CONTROL DE ACCESO
 -- ============================================================================
 DROP USER IF EXISTS 'carlosjr_app'@'localhost';
 CREATE USER 'carlosjr_app'@'localhost' IDENTIFIED BY 'CJR_App_2026#Secure';
 
--- Permisos granulares por tabla (Principio del mínimo privilegio)
-GRANT SELECT, INSERT, UPDATE         ON carlos_jr.usuarios                 TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE, DELETE ON carlos_jr.direcciones_entrega      TO 'carlosjr_app'@'localhost';
-GRANT SELECT                         ON carlos_jr.bitacora_usuarios        TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON carlos_jr.categorias               TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON carlos_jr.platillos                TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON carlos_jr.extras_platillo          TO 'carlosjr_app'@'localhost';
-GRANT SELECT, UPDATE                 ON carlos_jr.configuracion_sistema    TO 'carlosjr_app'@'localhost';
-GRANT SELECT, UPDATE                 ON carlos_jr.secuencia_folios         TO 'carlosjr_app'@'localhost';
-GRANT SELECT, UPDATE                 ON carlos_jr.horarios_atencion        TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE         ON carlos_jr.pedidos                  TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT                 ON carlos_jr.detalle_pedidos          TO 'carlosjr_app'@'localhost';
-GRANT SELECT, INSERT                 ON carlos_jr.detalle_pedido_extras    TO 'carlosjr_app'@'localhost';
-GRANT SELECT                         ON carlos_jr.historial_estados_pedido TO 'carlosjr_app'@'localhost';
+-- Permisos sobre tablas
+GRANT SELECT, INSERT, UPDATE         ON carlosjr_db.usuarios                 TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON carlosjr_db.direcciones_entrega      TO 'carlosjr_app'@'localhost';
+GRANT SELECT                         ON carlosjr_db.bitacora_usuarios        TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlosjr_db.categorias               TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlosjr_db.platillos                TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlosjr_db.extras_platillo          TO 'carlosjr_app'@'localhost';
+GRANT SELECT, UPDATE                 ON carlosjr_db.configuracion_sistema    TO 'carlosjr_app'@'localhost';
+GRANT SELECT, UPDATE                 ON carlosjr_db.secuencia_folios         TO 'carlosjr_app'@'localhost';
+GRANT SELECT, UPDATE                 ON carlosjr_db.horarios_atencion        TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE         ON carlosjr_db.pedidos                  TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT                 ON carlosjr_db.detalle_pedidos          TO 'carlosjr_app'@'localhost';
+GRANT SELECT, INSERT                 ON carlosjr_db.detalle_pedido_extras    TO 'carlosjr_app'@'localhost';
+GRANT SELECT                         ON carlosjr_db.historial_estados_pedido TO 'carlosjr_app'@'localhost';
 
 -- Permisos de lectura sobre vistas
-GRANT SELECT ON carlos_jr.vw_usuarios_admin        TO 'carlosjr_app'@'localhost';
-GRANT SELECT ON carlos_jr.vw_estado_tienda_hoy     TO 'carlosjr_app'@'localhost';
-GRANT SELECT ON carlos_jr.vw_pedidos_monitoreo     TO 'carlosjr_app'@'localhost';
-GRANT SELECT ON carlos_jr.vw_ventas_entregadas     TO 'carlosjr_app'@'localhost';
-GRANT SELECT ON carlos_jr.vw_ingresos_por_platillo TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlosjr_db.vw_usuarios_admin        TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlosjr_db.vw_estado_tienda_hoy     TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlosjr_db.vw_pedidos_monitoreo     TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlosjr_db.vw_ventas_entregadas     TO 'carlosjr_app'@'localhost';
+GRANT SELECT ON carlosjr_db.vw_ingresos_por_platillo TO 'carlosjr_app'@'localhost';
 
 -- Permisos de ejecución sobre procedimientos almacenados
-GRANT EXECUTE ON PROCEDURE carlos_jr.sp_registrar_cliente            TO 'carlosjr_app'@'localhost';
-GRANT EXECUTE ON PROCEDURE carlos_jr.sp_cambiar_estado_usuario       TO 'carlosjr_app'@'localhost';
-GRANT EXECUTE ON PROCEDURE carlos_jr.sp_guardar_direccion_usuario    TO 'carlosjr_app'@'localhost';
-GRANT EXECUTE ON PROCEDURE carlos_jr.sp_obtener_direccion_usuario    TO 'carlosjr_app'@'localhost';
-GRANT EXECUTE ON PROCEDURE carlos_jr.sp_obtener_datos_repetir_pedido TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlosjr_db.sp_registrar_cliente            TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlosjr_db.sp_cambiar_estado_usuario       TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlosjr_db.sp_guardar_direccion_usuario    TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlosjr_db.sp_obtener_direccion_usuario    TO 'carlosjr_app'@'localhost';
+GRANT EXECUTE ON PROCEDURE carlosjr_db.sp_obtener_datos_repetir_pedido TO 'carlosjr_app'@'localhost';
 
 FLUSH PRIVILEGES;

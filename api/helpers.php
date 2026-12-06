@@ -67,7 +67,6 @@ function generarJWT(array $usuario): string {
     $payload = base64UrlEncode(json_encode([
         'sub' => (int)$usuario['id_usuario'],
         'nombre' => $usuario['nombre_completo'],
-        'correo' => $usuario['correo'],
         'rol' => $usuario['rol'],
         'iat' => $now,
         'exp' => $now + $cfg['jwt_ttl_seconds']
@@ -124,8 +123,15 @@ function requireAuth(?array $rolesPermitidos = null): array {
     }
 
     $pdo = getDB();
-    $stmt = $pdo->prepare('SELECT id_usuario, nombre_completo, correo, telefono, rol, estado FROM usuarios WHERE id_usuario = ?');
-    $stmt->execute([$claims['sub']]);
+    $aesKey = getAesKey();
+    $stmt = $pdo->prepare(
+        'SELECT id_usuario, nombre_completo,
+                CONVERT(AES_DECRYPT(correo, ?) USING utf8mb4) AS correo,
+                CONVERT(AES_DECRYPT(telefono, ?) USING utf8mb4) AS telefono,
+                rol, estado
+         FROM usuarios WHERE id_usuario = ?'
+    );
+    $stmt->execute([$aesKey, $aesKey, $claims['sub']]);
     $user = $stmt->fetch();
 
     if (!$user || $user['estado'] !== 'activo') {
