@@ -6,8 +6,6 @@ Sistema web de pedidos a domicilio y administración operativa para el restauran
 
 ## 1. Integrantes del Equipo
 
-> **Nota:** Completar con los nombres completos de los integrantes del equipo antes de la entrega final.
-
 - Integrantes "Miguel Angel Bautista Ortega, Dereck Hernández Sandoval, Carlos Alberto Camargo Montoya"
 
 ---
@@ -33,42 +31,3 @@ Los restaurantes de comida rápida que gestionan pedidos por teléfono o mensaje
 - `.env.example`: Plantilla de variables de entorno para conexión y claves criptográficas.
 - `api/`: Backend REST en PHP (`db.php`, `helpers.php`, endpoints y `api/models/`).
 - `public/`: Frontend del sitio web (`index.html`, `pages/`, `css/`, `js/`, `assets/`, `components/`).
-
----
-
-## 4. Instalación y Ejecución (XAMPP / MySQL)
-
-1. **Desplegar la base de datos (como usuario administrador, ej. `root`):**
-
-   ```bash
-   mysql -u root < CarlosJR_DB.sql
-   ```
-
-   _(O importar `CarlosJR_DB.sql` desde phpMyAdmin con una cuenta administrativa)._
-
-2. **Configurar variables de entorno:**
-   Copiar `.env.example` a `.env` en la raíz del proyecto y ajustar las credenciales de `'carlosjr_app'@'localhost'` y `AES_KEY` (coincidiendo con el script):
-
-   ```env
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_NAME=carlos_jr
-   DB_USER=carlosjr_app
-   DB_PASS=CJR_App_2026#Secure
-   AES_KEY=CJR_AES_2026_ClaveSecreta!
-   JWT_SECRET=tu_secreto_jwt_seguro
-   JWT_TTL_SECONDS=28800
-   ```
-
-3. **Cuentas semilla de prueba** (contraseña: `Admin1234!`):
-   - Administrador: `admin@carlosjr.com`
-   - Cocinero: `cocina@carlosjr.com`
-   - Repartidor: `reparto@carlosjr.com`
-   - Cliente: `cliente@carlosjr.com`
-
-4. **Prueba de bloqueo DDL (Sustentación):**
-   Conectándose con el usuario de la aplicación:
-   ```bash
-   mysql -u carlosjr_app -p carlos_jr -e "DROP TABLE pedidos;"
-   ```
-   El motor debe responder con `ERROR 1142 (42000): DROP command denied to user 'carlosjr_app'@'localhost' for table 'pedidos'`.
